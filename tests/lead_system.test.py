@@ -73,9 +73,17 @@ for fn in sorted(set(ROUTE_PAGES)):
     if 'id="route-enquiry-form"' not in raw: fail(f"{fn}: enquiry form missing"); continue
     for field in ("name", "mobile", "pickup", "drop", "travel_date", "passengers", "vehicle", "website"):
         if f'name="{field}"' not in raw: fail(f"{fn}: form field {field} missing")
+    # Business rule: Nathatop / Sanasar trips are restricted to eligible four-tyre vehicles,
+    # so Tempo Traveller and Urbania must NOT be offered on that page.
+    four_tyre_only = fn == "nathatop-sanasar-taxi.html"
     for v in ("Dzire", "Ertiga", "Glanza", "Innova / Toyota Crysta", "Tempo Traveller", "Urbania"):
-        if f"<option>{v}</option>" not in raw: fail(f"{fn}: vehicle option {v} missing")
+        listed = f"<option>{v}</option>" in raw
+        if four_tyre_only and v in ("Tempo Traveller", "Urbania"):
+            if listed: fail(f"{fn}: vehicle option {v} must not be offered for Nathatop/Sanasar")
+        elif not listed:
+            fail(f"{fn}: vehicle option {v} missing")
     if 'id="enquiry"' not in raw or 'href="#enquiry"' not in raw: fail(f"{fn}: Book button must jump to the form (#enquiry)")
+    if 'class="book" href="#enquiry"' not in raw: fail(f"{fn}: mobile-bar Book Now must jump to this page's own form (#enquiry)")
     if raw.find('href="tel:+91' + PRIMARY + '" class="btn btn-pine"') > raw.find('class="btn btn-whatsapp"'): fail(f"{fn}: Call button must come before WhatsApp")
     if "Fastest way to book: call" not in raw: fail(f"{fn}: form must lead with the call")
     if "js/tracking.js" not in raw or "js/script.js" not in raw: fail(f"{fn}: tracking/form scripts missing")
@@ -116,6 +124,27 @@ for f in glob.glob(os.path.join(ROOT, "*.html")) + glob.glob(os.path.join(ROOT, 
     else:
         for n in re.findall(r"(?<!\d)(?:\+?91)?([6-9]\d{9})(?!\d)", r):
             if n != PRIMARY: fail(f"{os.path.basename(f)}: unexpected phone-like number {n}")
+
+# --- Nathatop / Sanasar four-tyre rule must hold on every page and in the assistant data ---
+import re as _re
+_page_chk = {
+    "tempo-traveller-booking.html": r"Tempo Traveller[^.]{0,200}(Nathatop|Sanasar)",
+    "urbania-booking.html": r"Urbania[^.]{0,200}(Nathatop|Sanasar)",
+}
+for _fn, _pat in _page_chk.items():
+    _raw = read(_fn)
+    for _m in _re.finditer(_pat, _raw):
+        _ctx = _raw[_m.start():_m.end() + 200]
+        if "not offered" not in _ctx and "four-tyre" not in _ctx:
+            fail(f"{_fn}: mentions Nathatop/Sanasar without the four-tyre restriction: {_ctx[:120]!r}")
+_nat = read("nathatop-sanasar-taxi.html")
+if "four-tyre" not in _nat: fail("nathatop-sanasar-taxi.html: four-tyre rule not stated")
+_ad = read("js/agent-data.js")
+_i = _ad.find('"id": "nathatop-sanasar"')
+if _i < 0 or '"fourTyreOnly": true' not in _ad[_i:_i + 600]: fail("agent-data.js: nathatop-sanasar must have fourTyreOnly true")
+if _ad.count('"fourTyreOnly": true') != 1: fail("agent-data.js: only the Nathatop/Sanasar route may be fourTyreOnly")
+_t = _ad.find('"id": "tempo-traveller"')
+if "Nathatop" in _ad[_t:_t + 700].split("Tempo Traveller is not offered")[0]: fail("agent-data.js: Tempo Traveller summary advertises Nathatop")
 
 if fails:
     print("FAILED:"); [print(" -", x) for x in fails]; sys.exit(1)

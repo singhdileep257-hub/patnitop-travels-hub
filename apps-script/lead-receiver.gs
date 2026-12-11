@@ -49,6 +49,19 @@ var PRODUCT_COLUMNS = [
 var ALLOWED_TYPES = ['taxi', 'hotel', 'sightseeing', 'package', 'vehicle', 'other', 'product'];
 var MAX_FIELD = 500;
 
+// Abuse limits. The endpoint is public (a website has to be able to call it), so these keep
+// spam and fake taps from flooding the sheet. They use Apps Script's free cache and need no setup.
+var MAX_BODY_CHARS = 20000;        // larger requests are refused
+var MAX_LEADS_PER_HOUR = 60;       // whole-site cap on stored enquiries per hour
+var MAX_EVENTS_PER_HOUR = 600;     // whole-site cap on stored button taps per hour
+var EVENT_REPEAT_SECONDS = 10;     // the same tap on the same page inside this window counts once
+var LEAD_REPEAT_SECONDS = 600;     // the same mobile + date + places inside this window counts once
+var MAX_BAD_KEYS_PER_HOUR = 10;    // wrong dashboard keys allowed per hour before it locks
+// Data retention. Button taps hold no name or number; they are deleted after this many days
+// (checked automatically, and once the log passes EVENT_MAX_ROWS the oldest are removed first).
+var EVENT_RETENTION_DAYS = 90;
+var EVENT_MAX_ROWS = 5000;
+
 /** Run once from the editor (Run > setup) to create the tabs, headers and Status dropdown. */
 function setup() {
   getSheet_(TAXI_SHEET, TAXI_COLUMNS);
@@ -79,7 +92,8 @@ function doGet(e) {
     var expected = '';
     try { expected = PropertiesService.getScriptProperties().getProperty('DASHBOARD_KEY') || ''; } catch (err) { expected = ''; }
     if (!expected) return json_({ ok: false, error: 'no dashboard key set (run createDashboardKey)' });
-    if (String(params.key || '') !== expected) return json_({ ok: false, error: 'bad key' });
+    if (overLimit_('badkey', MAX_BAD_KEYS_PER_HOUR, true)) return json_({ ok: false, error: 'locked for an hour after too many wrong keys' });
+    if (String(params.key || '') !== expected) { overLimit_('badkey', MAX_BAD_KEYS_PER_HOUR, false); return json_({ ok: false, error: 'bad key' }); }
     return json_(buildStats_());
   }
   return json_({ ok: true, service: 'Patnitop Travels Hub lead receiver' });
@@ -89,10 +103,14 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
-    var data = JSON.parse(e.postData.contents);
+    var raw = String(e.postData.contents);
+    if (raw.length > MAX_BODY_CHARS) return json_({ ok: false, error: 'too large' });
+    var data = JSON.parse(raw);
     return json_(handleLead_(data));
   } catch (err) {
-    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
+    // Internal details go to the Apps Script log only, not back to the caller.
+    try { console.error(String(err && err.message ? err.message : err)); } catch (ignore) {}
+    return json_({ ok: false, error: 'could not process the request' });
   } finally {
     try { lock.releaseLock(); } catch (ignore) {}
   }
@@ -110,6 +128,11 @@ function handleLead_(d) {
   if (!name) return { ok: false, error: 'name required' };
   var leadId = String(d.lead_id || '').trim();
   if (!/^[A-Z0-9]{6,24}$/.test(leadId)) return { ok: false, error: 'bad lead id' };
+
+  // Spam guards: the same enquiry re-sent with a new id, and a flood of enquiries.
+  var repeatKey = ['lead', mobile, String(d.travel_date || ''), String(d.pickup || '').slice(0, 40), String(d.drop || '').slice(0, 40)].join('|');
+  if (seenRecently_(repeatKey, LEAD_REPEAT_SECONDS)) return { ok: true, duplicate: true };
+  if (overLimit_('lead', MAX_LEADS_PER_HOUR, false)) return { ok: false, error: 'busy, please call instead' };
 
   var isProduct = type === 'product';
   var columns = isProduct ? PRODUCT_COLUMNS : TAXI_COLUMNS;
@@ -147,10 +170,56 @@ function handleLead_(d) {
 function handleEvent_(d) {
   var ev = String(d.event || '');
   if (ALLOWED_EVENTS.indexOf(ev) === -1) return { ok: false, error: 'bad event' };
+  // A double tap, or a script hammering one button, is counted once per window.
+  var repeatKey = ['event', ev, String(d.page || '').slice(0, 80), String(d.link_location || '').slice(0, 40)].join('|');
+  if (seenRecently_(repeatKey, EVENT_REPEAT_SECONDS)) return { ok: true, ignored: 'repeat' };
+  if (overLimit_('event', MAX_EVENTS_PER_HOUR, false)) return { ok: true, ignored: 'rate' };
   var sheet = getSheet_(EVENT_SHEET, EVENT_COLUMNS, true);
   d._received = new Date();
   sheet.appendRow(EVENT_COLUMNS.map(function (c) { return c[1] === '_received' ? d._received : safeCell_(d[c[1]], false); }));
+  if (sheet.getLastRow() % 100 === 0) pruneEvents_(sheet);
   return { ok: true };
+}
+
+/** Deletes tap records older than EVENT_RETENTION_DAYS, and the oldest ones beyond EVENT_MAX_ROWS. */
+function pruneEvents_(sheet) {
+  var last = sheet.getLastRow();
+  if (last <= 1) return;
+  var times = sheet.getRange(2, 1, last - 1, 1).getValues();
+  var cutoff = Date.now() - EVENT_RETENTION_DAYS * 86400000;
+  var drop = 0;
+  while (drop < times.length && new Date(times[drop][0]).getTime() < cutoff) drop++;
+  var over = times.length - EVENT_MAX_ROWS;
+  if (drop < over) drop = over;
+  if (drop > 0) sheet.deleteRows(2, drop);
+}
+
+/** You can also run this by hand (Run > pruneOldEvents) or put it on a daily trigger. */
+function pruneOldEvents() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(EVENT_SHEET);
+  if (sheet) pruneEvents_(sheet);
+}
+
+function cache_() { try { return CacheService.getScriptCache(); } catch (err) { return null; } }
+
+/** True if this exact key was already seen inside the window; otherwise remembers it. */
+function seenRecently_(key, seconds) {
+  var c = cache_(); if (!c) return false;
+  var k = key.slice(0, 240);
+  if (c.get(k)) return true;
+  c.put(k, '1', seconds);
+  return false;
+}
+
+/** Hourly counter. peekOnly=true only checks; otherwise it counts this call. Returns true when over the limit. */
+function overLimit_(name, limit, peekOnly) {
+  var c = cache_(); if (!c) return false;
+  var k = 'n_' + name + '_' + Math.floor(Date.now() / 3600000);
+  var n = Number(c.get(k) || 0);
+  if (peekOnly) return n >= limit;
+  if (n >= limit) return true;
+  c.put(k, String(n + 1), 3700);
+  return false;
 }
 
 /** Counts only. Never returns names, mobile numbers or message text. */
@@ -158,7 +227,8 @@ function buildStats_() {
   var out = {
     ok: true, generated_at: new Date().toISOString(),
     totals: { enquiries: 0, genuine: 0, confirmed: 0, quotation_sent: 0, follow_up: 0, cancelled: 0, call_clicks: 0, whatsapp_clicks: 0, email_clicks: 0, form_submissions: 0, assistant_submissions: 0, product_enquiries: 0 },
-    by_source: {}, by_landing_page: {}, by_service: {}, by_day: {}, clicks_by_page: {}, clicks_by_location: {}
+    by_source: {}, by_landing_page: {}, by_service: {}, by_day: {}, clicks_by_page: {}, clicks_by_location: {},
+    tap_retention_days: EVENT_RETENTION_DAYS
   };
   // Keys come from public input, so never read inherited names such as "constructor".
   function bump(o, k, n) {

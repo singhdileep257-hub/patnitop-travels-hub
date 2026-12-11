@@ -336,7 +336,10 @@
     },
     vehicle: function (E, next) {
       addBotMessage('Any vehicle preference?');
-      var opts = AGENT_DATA.vehicles.map(function (v) {
+      // Business rule: Nathatop / Sanasar trips are for eligible four-tyre vehicles only.
+      var opts = AGENT_DATA.vehicles.filter(function (v) {
+        return !(E.meta.fourTyreOnly && (v.name === 'Tempo Traveller' || v.name === 'Urbania'));
+      }).map(function (v) {
         return { label: v.name, onClick: function () { E.a.vehicle = v.name; next(); } };
       });
       opts.push({ label: 'Not sure — please suggest', onClick: function () { E.a.vehicle = 'Not sure — please suggest'; next(); } });
@@ -427,7 +430,7 @@
     var E = {
       a: { service: route.label },
       seq: taxiSeq({ sightseeing: route.askSightseeing, hotel: route.askHotel }),
-      meta: { type: 'taxi', pickupHint: route.defaultPickup, dropHint: route.defaultDrop }
+      meta: { type: 'taxi', pickupHint: route.defaultPickup, dropHint: route.defaultDrop, fourTyreOnly: !!route.fourTyreOnly }
     };
     if (route.id === 'nathatop-sanasar') E.a.tripType = 'local-sightseeing';
     addBotMessage("Great — let's get a few details for your " + escapeHtml(route.label) + ' enquiry.');
@@ -556,6 +559,13 @@
       seq: taxiSeq({ sightseeing: false, hotel: false }),
       meta: { type: 'taxi', described: true }
     };
+    // Business rule: Nathatop / Sanasar trips are for eligible four-tyre vehicles only.
+    var tl = String(text || '').toLowerCase();
+    if ((tl.indexOf('nathatop') !== -1 || tl.indexOf('sanasar') !== -1) && (found.vehicle === 'Tempo Traveller' || found.vehicle === 'Urbania')) {
+      delete found.vehicle;
+      E.meta.fourTyreOnly = true;
+      addBotMessage('Nathatop and Sanasar trips are restricted to eligible four-tyre vehicles, so I have not used the Tempo Traveller / Urbania choice. I will ask for a vehicle again.');
+    }
     var rows = '';
     LABEL_ORDER.forEach(function (k) {
       if (found[k]) { E.a[k] = found[k]; rows += '<li><strong>' + LABELS[k] + ':</strong> ' + escapeHtml(found[k]) + '</li>'; }

@@ -31,7 +31,20 @@ Open `/dashboard.html` on your phone, enter the key from step 1, tap Load number
 ## Honest limits
 - Call and WhatsApp taps show interest. They are not answered calls and never count as bookings.
 - Google does not tell websites which keyword a visitor searched; keywords come only from Search Console.
-- "Genuine leads" means enquiries you have not marked Cancelled. Only you can judge genuineness, by calling back.
+- "Enquiries not cancelled" means enquiries you have not marked Cancelled. It is not proof they are real: only you can judge that, by calling back. Mark spam or test entries Cancelled so they drop out of this number.
+
+## Spam and abuse limits (in apps-script/lead-receiver.gs)
+
+The web-app address has to be public so the website can call it, so these limits protect the sheet. If you already pasted an older script into Apps Script, paste this one over it and deploy a new version.
+
+- Hidden honeypot field: bots that fill it are dropped.
+- The same Call/WhatsApp/email tap on the same page inside 10 seconds counts once.
+- At most 600 taps and 60 enquiries are stored per hour for the whole site. When the enquiry cap is hit, the visitor is told to phone instead.
+- The same mobile + date + pickup + drop sent again within 10 minutes counts once.
+- Requests over 20,000 characters are refused. Error replies do not show internal details.
+- After 10 wrong dashboard keys in an hour the dashboard locks until the hour ends.
+- Button-tap records (no names or numbers) are deleted after 90 days, and the log is kept under 5,000 rows. Enquiry rows are never deleted automatically: delete them by hand when you no longer need them, and when a customer asks.
+- These limits are a speed bump, not a guarantee. The Apps Script web app cannot see a visitor's IP address, so it cannot block one visitor. Watch the sheet and mark spam as Cancelled.
 - Anyone could tap a button repeatedly, so treat tap counts as a trend, not an exact figure.
 - If you already created a Leads sheet with the older script, add the three new column headers (Traffic source, Landing page, Referrer) before Internal notes, or start a fresh sheet.
 

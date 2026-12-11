@@ -17,6 +17,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop (your hotel)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": [
         [
           "katra"
@@ -49,6 +50,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop (your hotel)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": [
         [
           "jammu"
@@ -81,6 +83,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop (your hotel)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": [
         [
           "udhampur"
@@ -109,6 +112,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop (your hotel)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": [
         [
           "chenani"
@@ -137,6 +141,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop (your hotel)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": [
         [
           "kudh",
@@ -166,6 +171,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop or your onward destination",
       "askSightseeing": false,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -187,8 +193,13 @@ var AGENT_DATA = {
       "defaultDrop": "Nathatop & Sanasar (return to Patnitop)",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": true,
       "quoteEndpoints": null,
       "faqs": [
+        {
+          "q": "Which vehicles can go to Nathatop and Sanasar?",
+          "a": "Trips to Nathatop and Sanasar are restricted to eligible four-tyre vehicles. Tempo Traveller and Urbania are not offered for these two places. Call or WhatsApp 9103331334 and we will confirm the vehicle for your trip before anything is booked."
+        },
         {
           "q": "Can Nathatop and Sanasar be covered in one day?",
           "a": "Depending on your schedule and road conditions on the day, both can often be combined \u2014 call us and we will help plan the timing."
@@ -208,6 +219,7 @@ var AGENT_DATA = {
       "defaultDrop": "Srinagar",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -229,6 +241,7 @@ var AGENT_DATA = {
       "defaultDrop": "Bhaderwah",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -250,6 +263,7 @@ var AGENT_DATA = {
       "defaultDrop": "Sudh Mahadev (return if needed)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -279,6 +293,7 @@ var AGENT_DATA = {
       "defaultDrop": "Mantalai (return if needed)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -304,6 +319,7 @@ var AGENT_DATA = {
       "defaultDrop": "Gauri Kund (return if needed)",
       "askSightseeing": true,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -329,6 +345,7 @@ var AGENT_DATA = {
       "defaultDrop": "Gulmarg",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -370,6 +387,7 @@ var AGENT_DATA = {
       "defaultDrop": "Pahalgam",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -411,6 +429,7 @@ var AGENT_DATA = {
       "defaultDrop": "Sonamarg",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -452,6 +471,7 @@ var AGENT_DATA = {
       "defaultDrop": "Doodhpathri",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -493,6 +513,7 @@ var AGENT_DATA = {
       "defaultDrop": "Yusmarg",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -534,6 +555,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop, Katra or your hotel",
       "askSightseeing": false,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -567,6 +589,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop, Jammu or your hotel",
       "askSightseeing": false,
       "askHotel": true,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -600,6 +623,7 @@ var AGENT_DATA = {
       "defaultDrop": "Jammu (Airport / Railway Station / city)",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -628,11 +652,12 @@ var AGENT_DATA = {
       "id": "tempo-traveller",
       "label": "Tempo Traveller Booking",
       "path": "tempo-traveller-booking.html",
-      "summary": "Travelling with a big family or a group? Patnitop Travels Hub can arrange a Tempo Traveller for trips to Patnitop, Nathatop, Sanasar, Katra, Srinagar and other Jammu & Kashmir destinations, subject to availability.",
+      "summary": "Travelling with a big family or a group? Patnitop Travels Hub can arrange a Tempo Traveller for trips to Patnitop, Katra, Srinagar and other Jammu & Kashmir destinations, subject to availability. Tempo Traveller is not offered for Nathatop and Sanasar, which are restricted to eligible four-tyre vehicles.",
       "defaultPickup": "Jammu, Katra, Udhampur or your hotel",
       "defaultDrop": "Patnitop or your destination",
       "askSightseeing": true,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -645,7 +670,7 @@ var AGENT_DATA = {
         },
         {
           "q": "Can a Tempo Traveller be used for Patnitop sightseeing?",
-          "a": "Yes, it can be arranged for local sightseeing, subject to availability. See our Patnitop sightseeing taxi page."
+          "a": "Yes, it can be arranged for local sightseeing around Patnitop, subject to availability. It is not offered for Nathatop and Sanasar, which are restricted to eligible four-tyre vehicles. See our Patnitop sightseeing taxi page."
         },
         {
           "q": "Can you pick up a group from the airport or railway station?",
@@ -666,6 +691,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop or your destination",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -699,6 +725,7 @@ var AGENT_DATA = {
       "defaultDrop": "Patnitop or your destination",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -732,6 +759,7 @@ var AGENT_DATA = {
       "defaultDrop": "Ramban",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
@@ -765,6 +793,7 @@ var AGENT_DATA = {
       "defaultDrop": "Banihal",
       "askSightseeing": false,
       "askHotel": false,
+      "fourTyreOnly": false,
       "quoteEndpoints": null,
       "faqs": [
         {
