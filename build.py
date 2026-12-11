@@ -2293,7 +2293,7 @@ def build_privacy():
         "This website does not currently run third-party analytics or advertising trackers."
     )
     retention_line = (
-        "Call, WhatsApp and email button-tap records in the spreadsheet contain no name or number and are deleted after about 90 days. "
+        "Call, WhatsApp and email button-tap records in the spreadsheet contain no name or number. "
         "Enquiry details in the spreadsheet are kept only as long as we need them for that enquiry and trip."
         if LEAD_ENDPOINT else
         "Details you send us by WhatsApp, phone or email stay in those apps and in our own records for that enquiry."
@@ -2321,6 +2321,8 @@ def build_privacy():
     <p>We keep your details only as long as we need them to reply to you, arrange the trip and keep a record of it, and we delete them when you ask. {retention_line}</p>
     <h2>Analytics</h2>
     <p>{analytics_line}</p>
+    <h2>Google Fonts and Google Maps</h2>
+    <p>Our pages load fonts from Google Fonts, and the Contact page shows an embedded Google Map. When these load, Google may receive your IP address and browser details, under Google&rsquo;s own privacy policy.</p>
     <h2>Your choices</h2>
     <p>You can ask us to correct or delete the details from your enquiry by calling or emailing us at the contact details above.</p>
   </div>
