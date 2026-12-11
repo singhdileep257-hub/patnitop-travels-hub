@@ -2,13 +2,40 @@
 # Minimal, static-site-only config. No build step, no functions,
 # no paid add-ons. Netlify's default "pretty URL" behavior (serving
 # /taxi-services for taxi-services.html) is automatic for a site with
-# no build command and no [[redirects]] overriding it, so nothing
+# no build command and no [[redirects]] overriding it (the only redirects below are for retired
+# duplicate Ramban/Banihal URLs), so nothing
 # further is needed here to keep that working.
 
 [build]
   publish = "."
 
-# Safe, non-breaking response headers (no caching rules, no redirects).
+# Retired duplicate URLs: always send visitors and search engines to the single
+# detailed Ramban / Banihal page, even if an old file reappears. Nothing else is redirected.
+[[redirects]]
+  from = "/ramban-taxi"
+  to = "/ramban-taxi-service"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/ramban-taxi.html"
+  to = "/ramban-taxi-service.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/banihal-taxi"
+  to = "/banihal-taxi-service"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/banihal-taxi.html"
+  to = "/banihal-taxi-service.html"
+  status = 301
+  force = true
+
+# Safe, non-breaking response headers (no caching rules).
 [[headers]]
   for = "/*"
   [headers.values]

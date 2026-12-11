@@ -439,7 +439,18 @@ def page(title, description, path, active_nav, body_html, breadcrumb_items=None,
     html += footer("#enquiry" if 'id="enquiry"' in body_html else "contact.html#booking-form")
     return html
 
+# Retired duplicate URLs. The detailed pages are ramban-taxi-service.html and
+# banihal-taxi-service.html. If another branch (for example the older SEO PR #16)
+# brings back ramban-taxi.html or banihal-taxi.html, the build stops instead of
+# publishing two competing pages for the same search. Netlify also redirects them.
+DUPLICATE_PAGES = {
+    "ramban-taxi.html": "ramban-taxi-service.html",
+    "banihal-taxi.html": "banihal-taxi-service.html",
+}
+
 def write(path, content):
+    if path in DUPLICATE_PAGES:
+        raise SystemExit(f"Refusing to build {path}: it duplicates {DUPLICATE_PAGES[path]}. Keep one page per search.")
     with open(os.path.join(ROOT, path), "w", encoding="utf-8") as f:
         f.write(content)
     print("wrote", path)
