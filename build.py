@@ -325,12 +325,12 @@ def breadcrumbs_html(items):
             parts.append(f'<a href="{path}">{name}</a>')
     return f'''<div class="breadcrumbs"><div class="container">{" &raquo; ".join(parts)}</div></div>'''
 
-def mobile_bar():
+def mobile_bar(book_href="contact.html#booking-form"):
     return f'''<div class="mobile-bar">
   <div class="row">
     <a class="call" href="tel:+91{PHONE}"><span class="icon">📞</span>Call</a>
     <a class="whatsapp" href="{wa_href()}" data-whatsapp target="_blank" rel="noopener"><span class="icon">💬</span>WhatsApp</a>
-    <a class="book" href="contact.html#booking-form"><span class="icon">🚕</span>Book Now</a>
+    <a class="book" href="{book_href}"><span class="icon">🚕</span>Book Now</a>
   </div>
 </div>'''
 
@@ -346,7 +346,7 @@ def analytics_snippet():
         "gtag('js',new Date());gtag('config','" + GA4_ID + "');</script>\n"
     )
 
-def footer():
+def footer(book_href="contact.html#booking-form"):
     return f'''<footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
@@ -412,7 +412,7 @@ def footer():
     </div>
   </div>
 </footer>
-{mobile_bar()}
+{mobile_bar(book_href)}
 <noscript>
   <!-- Fallback shown only if JavaScript is unavailable — the chat widget
        itself cannot render without JS, but a real WhatsApp link is still
@@ -436,7 +436,7 @@ def page(title, description, path, active_nav, body_html, breadcrumb_items=None,
     if breadcrumb_items:
         html += breadcrumbs_html(breadcrumb_items)
     html += body_html
-    html += footer()
+    html += footer("#enquiry" if 'id="enquiry"' in body_html else "contact.html#booking-form")
     return html
 
 def write(path, content):
@@ -459,15 +459,20 @@ def cta_buttons(context="general", wa_message=None, book_href="contact.html#book
 
 VEHICLE_OPTIONS = ["Dzire", "Ertiga", "Glanza", "Innova / Toyota Crysta", "Tempo Traveller", "Urbania", "Not sure — please suggest"]
 
-def vehicle_options_html():
-    return "".join(f"<option>{v}</option>" for v in VEHICLE_OPTIONS)
+# Business rule (owner, Dec 2026): Nathatop and Sanasar trips are restricted to
+# eligible four-tyre vehicles, so Tempo Traveller and Urbania are not offered there.
+NOT_FOR_NATHATOP_SANASAR = ("Tempo Traveller", "Urbania")
 
-def route_form_html(service_label, pickup_hint="", drop_hint=""):
+def vehicle_options_html(four_tyre_only=False):
+    opts = [v for v in VEHICLE_OPTIONS if not (four_tyre_only and v in NOT_FOR_NATHATOP_SANASAR)]
+    return "".join(f"<option>{v}</option>" for v in opts)
+
+def route_form_html(service_label, pickup_hint="", drop_hint="", four_tyre_only=False):
     """Compact taxi enquiry form used on every route / location landing page.
     Submitting it records an ENQUIRY (never a booking) and hands the customer to
     a Call button first and WhatsApp second. Behaviour lives in js/script.js."""
     import html as _h
-    label = _h.escape(service_label, quote=True)
+    label = _h.escape(_h.unescape(service_label), quote=True)  # titles may already contain &amp;
     ph_pick = _h.escape(pickup_hint or "Pickup point", quote=True)
     ph_drop = _h.escape(drop_hint or "Drop point", quote=True)
     return f'''<section class="section-alt" id="enquiry">
@@ -483,7 +488,7 @@ def route_form_html(service_label, pickup_hint="", drop_hint=""):
           <div><label for="rf-drop">Destination</label><input id="rf-drop" name="drop" placeholder="{ph_drop}" required></div>
           <div><label for="rf-date">Travel Date</label><input id="rf-date" name="travel_date" type="date" required></div>
           <div><label for="rf-pax">Number of Passengers</label><input id="rf-pax" name="passengers" type="number" min="1" required></div>
-          <div class="full"><label for="rf-vehicle">Vehicle Preference</label><select id="rf-vehicle" name="vehicle">{vehicle_options_html()}</select></div>
+          <div class="full"><label for="rf-vehicle">Vehicle Preference</label><select id="rf-vehicle" name="vehicle">{vehicle_options_html(four_tyre_only)}</select></div>
           <div class="full"><label for="rf-message">Message (optional)</label><textarea id="rf-message" name="message" rows="2"></textarea></div>
           <div class="full consent-row"><label><input type="checkbox" name="consent_followup" value="Yes"> You may follow up with me by call or WhatsApp about this enquiry if needed (optional).</label></div>
           <div class="hp" aria-hidden="true"><label>Leave this field empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -839,7 +844,7 @@ write("taxi-services.html", build_taxi_services())
 # ROUTE / KEYWORD LANDING PAGES (shared template)
 # ---------------------------------------------------------------
 
-def build_route_page(path, title, meta_desc, h1, intro_paragraphs, points, faqs, active="taxi-services.html", crumb_name=None, related=None, area_served=None, wa_message=None, vehicles_html=None, form_pickup="", form_drop=""):
+def build_route_page(path, title, meta_desc, h1, intro_paragraphs, points, faqs, active="taxi-services.html", crumb_name=None, related=None, area_served=None, wa_message=None, vehicles_html=None, form_pickup="", form_drop="", four_tyre_only=False):
     points_html = "".join(f'<li>{p}</li>' for p in points)
     paras = "".join(f'<p>{p}</p>' for p in intro_paragraphs)
     related = related or [("Patnitop Sightseeing", "patnitop-sightseeing.html"), ("Hotel Booking", "hotel-booking.html")]
@@ -864,7 +869,7 @@ def build_route_page(path, title, meta_desc, h1, intro_paragraphs, points, faqs,
     {vehicles_html or '<p>Dzire, Ertiga, Glanza, Innova / Toyota Crysta, Tempo Traveller and Urbania can be arranged for this route, depending on your group size and availability. <a href="vehicles.html">See all vehicles</a> or call/WhatsApp for the current fare.</p>'}
   </div>
 </section>
-{route_form_html(crumb_name or h1, form_pickup, form_drop)}
+{route_form_html(crumb_name or h1, form_pickup, form_drop, four_tyre_only)}
 <section>
   <div class="container">
     <p class="small">You may also want:{related_links}</p>
@@ -988,7 +993,7 @@ ROUTES = [
         points=[
             "Chenani to Patnitop taxi and Patnitop to Chenani taxi, both directions",
             "One-way drop or round-trip taxi service, subject to availability",
-            "Can be combined with Nathatop and Sanasar sightseeing",
+            "Can be combined with Nathatop and Sanasar sightseeing in an eligible four-tyre vehicle",
             "Family and group transportation, including Tempo Traveller for larger groups",
         ],
         faqs=[
@@ -1016,7 +1021,7 @@ ROUTES = [
         points=[
             "Kud to Patnitop taxi and Patnitop to Kud taxi, both directions",
             "One-way drop or round-trip taxi service, subject to availability",
-            "Can be combined with Nathatop and Sanasar sightseeing",
+            "Can be combined with Nathatop and Sanasar sightseeing in an eligible four-tyre vehicle",
             "Onward travel to Katra, Jammu, Bhaderwah or Srinagar can be arranged",
         ],
         faqs=[
@@ -1076,8 +1081,10 @@ ROUTES = [
             "Taxi service to Sanasar meadow",
             "Half-day and full-day sightseeing options",
             "Can be combined with other local Patnitop attractions",
+            "Nathatop and Sanasar trips are arranged with eligible four-tyre vehicles only",
         ],
         faqs=[
+            ("Which vehicles can go to Nathatop and Sanasar?", "Trips to Nathatop and Sanasar are restricted to eligible four-tyre vehicles. Tempo Traveller and Urbania are not offered for these two places. Call or WhatsApp 9103331334 and we will confirm the vehicle for your trip before anything is booked."),
             ("Can Nathatop and Sanasar be covered in one day?", "Depending on your schedule and road conditions on the day, both can often be combined — call us and we will help plan the timing."),
             ("Do you provide a driver-guide for sightseeing?", "Our drivers are familiar with these local routes; for detailed historical or cultural guiding, let us know in advance so we can advise what is available."),
         ],
@@ -1089,6 +1096,8 @@ ROUTES = [
         agent_default_pickup="Your Patnitop hotel",
         agent_default_drop="Nathatop & Sanasar (return to Patnitop)",
         agent_ask_sightseeing=False, agent_ask_hotel=False,
+        vehicles_html='<p>Nathatop and Sanasar trips are restricted to eligible four-tyre vehicles. Tempo Traveller and Urbania are not offered for these two places. We confirm the vehicle with you when you enquire. <a href="vehicles.html">See all vehicles</a> or call/WhatsApp for the current fare.</p>',
+        four_tyre_only=True,
     ),
     dict(
         id="srinagar",
@@ -1458,7 +1467,7 @@ EXTRA_ROUTES = [
         "Tempo Traveller Booking in Patnitop | Patnitop Travels Hub",
         "Tempo Traveller booking for family and group trips from Jammu, Katra, Udhampur and Patnitop. Call or WhatsApp 9103331334 to enquire.",
         "Tempo Traveller Booking", "Tempo Traveller Booking",
-        ["Travelling with a big family or a group? Patnitop Travels Hub can arrange a Tempo Traveller for trips to Patnitop, Nathatop, Sanasar, Katra, Srinagar and other Jammu &amp; Kashmir destinations, subject to availability.",
+        ["Travelling with a big family or a group? Patnitop Travels Hub can arrange a Tempo Traveller for trips to Patnitop, Katra, Srinagar and other Jammu &amp; Kashmir destinations, subject to availability. Tempo Traveller is not offered for Nathatop and Sanasar, which are restricted to eligible four-tyre vehicles.",
          "A Tempo Traveller keeps the whole group in one vehicle. Tell us how many people are travelling and how much luggage you have, and we will confirm whether it suits your trip or whether two smaller vehicles would be better."],
         ["Tempo Traveller for family groups, friends, pilgrims and tour groups",
          "Pickup from Jammu Airport, Jammu or Katra Railway Station, Udhampur or your hotel",
@@ -1467,7 +1476,7 @@ EXTRA_ROUTES = [
          "Rate confirmed on call or WhatsApp at 9103331334 before you book"],
         [("How do I book a Tempo Traveller?", "Call 9103331334 or send the enquiry form with your pickup point, date, destination and number of people. We confirm availability and the rate before booking."),
          ("How many people can travel in a Tempo Traveller?", "Seating can differ between vehicles, so we confirm the exact seating for your trip when you enquire. Tell us your group size and luggage."),
-         ("Can a Tempo Traveller be used for Patnitop sightseeing?", "Yes, it can be arranged for local sightseeing, subject to availability. See our Patnitop sightseeing taxi page."),
+         ("Can a Tempo Traveller be used for Patnitop sightseeing?", "Yes, it can be arranged for local sightseeing around Patnitop, subject to availability. It is not offered for Nathatop and Sanasar, which are restricted to eligible four-tyre vehicles. See our Patnitop sightseeing taxi page."),
          ("Can you pick up a group from the airport or railway station?", "Yes. Share your flight or train details and we will plan the pickup."),
          _booking_faq("the Tempo Traveller")],
         [("Vehicles", "vehicles.html"), ("Urbania Booking", "urbania-booking.html"), ("Patnitop Sightseeing Taxi", "patnitop-sightseeing.html"), ("Jammu to Patnitop Taxi", "jammu-to-patnitop-taxi.html")],
@@ -1484,7 +1493,7 @@ EXTRA_ROUTES = [
          "Because vehicles and seating can differ, we confirm the exact Urbania, its seating and your rate when you enquire. If another vehicle suits your group better, such as a Tempo Traveller, we will tell you."],
         ["Urbania for large families, corporate groups and tour groups",
          "Pickup from Jammu Airport, railway stations or your hotel, subject to availability",
-         "Patnitop, Nathatop, Sanasar and Srinagar trips, planned with you before booking",
+         "Patnitop and Srinagar trips, planned with you before booking (not offered for Nathatop and Sanasar, which are restricted to eligible four-tyre vehicles)",
          "Seating and luggage space confirmed with you when you enquire",
          "Rate confirmed on call or WhatsApp at 9103331334 before you book"],
         [("How do I book an Urbania?", "Call 9103331334 or send the enquiry form with your pickup point, date, destination and number of people. We confirm availability and the rate before booking."),
@@ -1573,6 +1582,7 @@ for r in ROUTES:
         related=r["related"], area_served=r["area_served"],
         wa_message=r.get("wa_message"), vehicles_html=r.get("vehicles_html"),
         form_pickup=r.get("form_pickup", r.get("agent_default_pickup", "")), form_drop=r.get("form_drop", r.get("agent_default_drop", "")),
+        four_tyre_only=r.get("four_tyre_only", False),
     ))
 
 print("route pages built")
@@ -2261,7 +2271,7 @@ write("contact.html", build_contact())
 # Plain-language notice shown wherever contact details are collected.
 # ---------------------------------------------------------------
 
-PRIVACY_UPDATED = "20 October 2026"
+PRIVACY_UPDATED = "12 December 2026"
 
 def build_privacy():
     storage_line = (
@@ -2273,6 +2283,12 @@ def build_privacy():
         "This website uses Google Analytics to count visits and button clicks (for example, Call and WhatsApp buttons). These counts are used only to understand which pages help travellers reach us."
         if GA4_ID else
         "This website does not currently run third-party analytics or advertising trackers."
+    )
+    retention_line = (
+        "Call, WhatsApp and email button-tap records in the spreadsheet contain no name or number and are deleted after about 90 days. "
+        "Enquiry details in the spreadsheet are kept only as long as we need them for that enquiry and trip."
+        if LEAD_ENDPOINT else
+        "Details you send us by WhatsApp, phone or email stay in those apps and in our own records for that enquiry."
     )
     if LEAD_ENDPOINT:
         analytics_line += " When you tap a Call, WhatsApp or email button, we record only that a tap happened, on which page and where you came from (for example Google search), in our private spreadsheet. No name, number or message is stored with it. Your first page and source for the visit are also saved with an enquiry you submit."
@@ -2293,6 +2309,8 @@ def build_privacy():
     <p>To reply to your enquiry, prepare a fare or itinerary, and, only if you ticked the follow-up box, to contact you again about that enquiry by call or WhatsApp. An enquiry is not a confirmed booking until we confirm it with you directly.</p>
     <h2>Where it goes</h2>
     <p>When you tap a WhatsApp button, your message is sent through WhatsApp and is subject to WhatsApp&rsquo;s own terms. {storage_line}</p>
+    <h2>How long we keep it</h2>
+    <p>We keep your details only as long as we need them to reply to you, arrange the trip and keep a record of it, and we delete them when you ask. {retention_line}</p>
     <h2>Analytics</h2>
     <p>{analytics_line}</p>
     <h2>Your choices</h2>
@@ -2552,6 +2570,7 @@ def build_agent_data():
             "defaultDrop": r["agent_default_drop"],
             "askSightseeing": r["agent_ask_sightseeing"],
             "askHotel": r["agent_ask_hotel"],
+            "fourTyreOnly": bool(r.get("four_tyre_only", False)),
             "quoteEndpoints": QUOTE_ENDPOINTS.get(r["id"]),
             "faqs": [{"q": q, "a": _plain(a)} for q, a in r["faqs"]],
         })

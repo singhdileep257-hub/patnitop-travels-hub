@@ -62,7 +62,7 @@
     var t = st.totals || {};
     var tiles = $('dash-tiles'); clear(tiles);
     tiles.appendChild(tile(t.enquiries || 0, 'Total enquiries', 'Form + chat assistant submissions'));
-    tiles.appendChild(tile(t.genuine || 0, 'Genuine leads', 'Enquiries not marked Cancelled'));
+    tiles.appendChild(tile(t.genuine || 0, 'Enquiries not cancelled', 'Not checked as real. Confirm by calling back, then mark Confirmed'));
     tiles.appendChild(tile(t.call_clicks || 0, 'Call button taps', 'Call attempts, not answered calls'));
     tiles.appendChild(tile(t.whatsapp_clicks || 0, 'WhatsApp taps', 'Chats opened, not messages sent'));
     tiles.appendChild(tile(t.form_submissions || 0, 'Form submissions', (t.assistant_submissions || 0) + ' more via chat assistant'));

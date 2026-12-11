@@ -284,6 +284,34 @@ async function test(name, fn) {
     assert(!/₹/.test(await bodyText(page)));
   });
 
+  await test('Nathatop & Sanasar enquiry: Tempo Traveller and Urbania are not offered, four-tyre cars are', async () => {
+    const page = await newPage('/nathatop-sanasar-taxi.html', { mutateData: withEndpoint });
+    await openAgent(page);
+    await choose(page, '🚕 Book a Taxi');
+    await choose(page, 'Nathatop & Sanasar Sightseeing');
+    await choose(page, '📝 Start Enquiry');
+    await answer(page, 'Asha Test');
+    await answer(page, '98765 43210');
+    await answer(page, daysFromNow(10));
+    await answer(page, 'Hotel in Patnitop');
+    await answer(page, 'Nathatop');
+    await answer(page, '4');
+    await page.waitForSelector('#ptv-agent-body button:has-text("Dzire")');
+    const labels = await page.locator('#ptv-agent-body button:not([disabled])').allInnerTexts();
+    assert(labels.some(l => /Dzire/.test(l)), 'four-tyre cars must be offered');
+    assert(!labels.some(l => /Tempo Traveller|Urbania/.test(l)), 'Tempo Traveller / Urbania must not be offered, got: ' + labels.join(' | '));
+  });
+
+  await test('free text: Tempo Traveller for Nathatop is not carried into the enquiry', async () => {
+    const page = await newPage('/index.html', { mutateData: withEndpoint });
+    await openAgent(page);
+    await choose(page, '✍️ Describe my trip');
+    await answer(page, 'from Patnitop to Nathatop on 25 December for 10 people, tempo traveller, my name is Asha Test, 98765 43210');
+    const t = await bodyText(page);
+    assert(/restricted to eligible four-tyre vehicles/.test(t), 'the customer is told the rule');
+    assert(!/Vehicle: Tempo Traveller/.test(t), 'Tempo Traveller must not be kept as the vehicle');
+  });
+
   await test('describe in your own words: details are picked out, only the missing ones are asked', async () => {
     const page = await newPage('/index.html', { mutateData: withEndpoint });
     await openAgent(page);

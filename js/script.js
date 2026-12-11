@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', function () {
     box.textContent = '';
     box.classList.add('show');
     var p = document.createElement('p');
-    p.textContent = 'Thank you, ' + (name || 'traveller') + '! Your enquiry has been noted. The quickest way to confirm your taxi is to call us now. This is an enquiry, not a confirmed booking.';
+    p.textContent = 'Thank you, ' + (name || 'traveller') + '! Your details are ready. To make sure they reach us, call now or send them on WhatsApp. This is an enquiry, not a confirmed booking.';
     box.appendChild(p);
     var row = document.createElement('div');
     row.className = 'btn-row';
