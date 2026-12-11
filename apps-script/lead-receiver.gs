@@ -62,8 +62,8 @@ function setup() {
  * and the old one stops working. The key is stored in Script Properties, never in the website.
  */
 function createDashboardKey() {
-  var chars = 'abcdefghijkmnpqrstuvwxyz23456789', key = '';
-  for (var i = 0; i < 24; i++) key += chars.charAt(Math.floor(Math.random() * chars.length));
+  // Utilities.getUuid() instead of Math.random(), which is not meant for secrets.
+  var key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
   PropertiesService.getScriptProperties().setProperty('DASHBOARD_KEY', key);
   Logger.log('Dashboard key: ' + key);
   return key;
@@ -106,7 +106,7 @@ function handleLead_(d) {
   if (ALLOWED_TYPES.indexOf(type) === -1) return { ok: false, error: 'bad type' };
   var mobile = String(d.mobile || '').replace(/[\s\-().]/g, '');
   if (!/^\+?\d{10,15}$/.test(mobile)) return { ok: false, error: 'bad mobile' };
-  var name = String(d.name || '').trim();
+  var name = String(d.name || '').trim().slice(0, MAX_FIELD);
   if (!name) return { ok: false, error: 'name required' };
   var leadId = String(d.lead_id || '').trim();
   if (!/^[A-Z0-9]{6,24}$/.test(leadId)) return { ok: false, error: 'bad lead id' };
@@ -160,7 +160,12 @@ function buildStats_() {
     totals: { enquiries: 0, genuine: 0, confirmed: 0, quotation_sent: 0, follow_up: 0, cancelled: 0, call_clicks: 0, whatsapp_clicks: 0, email_clicks: 0, form_submissions: 0, assistant_submissions: 0, product_enquiries: 0 },
     by_source: {}, by_landing_page: {}, by_service: {}, by_day: {}, clicks_by_page: {}, clicks_by_location: {}
   };
-  function bump(o, k, n) { k = k || '(unknown)'; o[k] = (o[k] || 0) + (n || 1); }
+  // Keys come from public input, so never read inherited names such as "constructor".
+  function bump(o, k, n) {
+    k = k || '(unknown)';
+    if (k === '__proto__') k = '(other)';
+    o[k] = (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : 0) + (n || 1);
+  }
   function dayKey(v) { var dt = v instanceof Date ? v : new Date(v); return isNaN(dt) ? '' : Utilities.formatDate(dt, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();

@@ -467,7 +467,7 @@ def route_form_html(service_label, pickup_hint="", drop_hint=""):
     Submitting it records an ENQUIRY (never a booking) and hands the customer to
     a Call button first and WhatsApp second. Behaviour lives in js/script.js."""
     import html as _h
-    label = _h.escape(service_label, quote=True)
+    label = _h.escape(_h.unescape(service_label), quote=True)  # titles may already contain &amp;
     ph_pick = _h.escape(pickup_hint or "Pickup point", quote=True)
     ph_drop = _h.escape(drop_hint or "Drop point", quote=True)
     return f'''<section class="section-alt" id="enquiry">

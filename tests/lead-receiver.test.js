@@ -42,7 +42,7 @@ function makeEnv({ notify = '' } = {}) {
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
     MailApp: { sendEmail: (...a) => mails.push(a) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
-    Utilities: { formatDate: (d) => new Date(d).toISOString().slice(0, 10) },
+    Utilities: { formatDate: (d) => new Date(d).toISOString().slice(0, 10), getUuid: () => require('crypto').randomUUID() },
     Session: { getScriptTimeZone: () => 'Asia/Kolkata' },
     Logger: { log() {} },
     console
@@ -170,7 +170,7 @@ test('stats are refused without a key, with a wrong key, and when no key was eve
   const env = makeEnv();
   assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats', key: 'x' } }).text).ok, false);
   const key = env.sandbox.createDashboardKey();
-  assert(/^[a-z0-9]{24}$/.test(key));
+  assert(/^[a-f0-9]{32}$/.test(key));
   assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats' } }).text).error, 'bad key');
   assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats', key: 'wrong' } }).text).error, 'bad key');
   assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats', key } }).text).ok, true);
@@ -207,6 +207,15 @@ test('stats never contain names, mobile numbers or message text', () => {
   post(good({ lead_id: 'LPRIVATE01', name: 'Secret Person', mobile: '9876543210', notes: 'private note text' }));
   const text = sandbox.doGet({ parameter: { action: 'stats', key } }).text;
   assert(!/Secret Person|9876543210|private note text/.test(text), 'no personal data in stats');
+});
+
+test('stats counts stay numeric when a source is a built-in object name', () => {
+  const env = makeEnv(); const { post, sandbox } = env;
+  const key = sandbox.createDashboardKey();
+  post(good({ lead_id: 'LPROTO001', traffic_source: 'constructor', service: 'toString' }));
+  const st = JSON.parse(sandbox.doGet({ parameter: { action: 'stats', key } }).text);
+  assert.strictEqual(st.by_source.constructor, 1);
+  assert.strictEqual(st.by_service.toString, 1);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
