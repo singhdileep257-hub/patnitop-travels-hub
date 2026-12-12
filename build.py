@@ -9,6 +9,7 @@ page instantly after editing shared header/footer/schema in one place.
 import os
 import re
 import json
+import html as _html
 import datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -174,9 +175,18 @@ INSTAGRAM_URL = "https://www.instagram.com/patnitoptravelshub/"   # official bus
 SERVICE_TOWNS = ["Jammu", "Katra", "Udhampur", "Chenani", "Ramban", "Banihal", "Bhaderwah", "Srinagar"]
 SERVICE_PLACES = ["Patnitop", "Kud", "Nathatop", "Sanasar", "Gulmarg", "Pahalgam", "Sonamarg"]
 
+def _ld_text(t):
+    """Plain text for JSON-LD: JSON-LD is not HTML, so '&amp;' would show up literally as '&amp;'."""
+    return _html.unescape(re.sub(r"<[^>]+>", "", str(t))).strip()
+
 def _ld(obj):
     """Serialise one JSON-LD block. Built from real objects, never hand-written JSON."""
-    return '<script type="application/ld+json">\n' + json.dumps(obj, indent=2, ensure_ascii=False) + '\n</script>'
+    def clean(o):
+        if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
+        if isinstance(o, list): return [clean(v) for v in o]
+        if isinstance(o, str) and "&" in o and not o.startswith("http"): return _html.unescape(o)
+        return o
+    return '<script type="application/ld+json">\n' + json.dumps(clean(obj), indent=2, ensure_ascii=False) + '\n</script>'
 
 def _area_objects(names=None):
     names = names or (SERVICE_TOWNS + SERVICE_PLACES)
@@ -229,7 +239,7 @@ def breadcrumb_schema(items):
     entries = []
     for i, (name, path) in enumerate(items, start=1):
         url = f"{SITE_URL}/" if path == "index.html" else f"{SITE_URL}/{path}"
-        entries.append(f'{{"@type":"ListItem","position":{i},"name":"{name}","item":"{url}"}}')
+        entries.append(json.dumps({"@type": "ListItem", "position": i, "name": _ld_text(name), "item": url}, ensure_ascii=False, separators=(",", ":")))
     return '''<script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[''' + ",".join(entries) + ''']}
 </script>'''
@@ -278,9 +288,9 @@ def taxi_service_schema():
 def faq_schema(qas):
     entries = []
     for q, a in qas:
-        entries.append(
-            '{"@type":"Question","name":"' + q.replace('"', "'") + '","acceptedAnswer":{"@type":"Answer","text":"' + a.replace('"', "'") + '"}}'
-        )
+        entries.append(json.dumps(
+            {"@type": "Question", "name": _ld_text(q), "acceptedAnswer": {"@type": "Answer", "text": _ld_text(a)}},
+            ensure_ascii=False, separators=(",", ":")))
     return '''<script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[''' + ",".join(entries) + ''']}
 </script>'''

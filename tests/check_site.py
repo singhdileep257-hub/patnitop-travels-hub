@@ -239,6 +239,12 @@ for fn, (place, enquiry_only) in KASHMIR.items():
     if not ar: fail(f"{tag}: missing from js/agent-data.js")
     elif ar.get("quoteEndpoints"): fail(f"{tag}: assistant must not be able to quote a fare here")
 
+# JSON-LD is not HTML: an entity such as &amp; would be read literally by Google.
+for _n, (_p, _raw) in parsed.items():
+    for _blk in re.findall(r'<script type="application/ld\+json">(.*?)</script>', _raw, re.S):
+        _e = re.findall(r"&(?:amp|rsquo|nbsp|quot|lt|gt|#\d+);", _blk)
+        if _e: fail(f"{_n}: JSON-LD contains HTML entities {sorted(set(_e))}; use plain text")
+
 # One page per search: the detailed Ramban/Banihal pages are canonical. A second page for the
 # same search (the older ramban-taxi.html / banihal-taxi.html from PR #16) must not exist,
 # be in the sitemap, or be linked.
