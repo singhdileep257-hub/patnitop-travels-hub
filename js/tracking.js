@@ -31,6 +31,16 @@
 (function () {
   'use strict';
 
+  // How long the visitor has been working on a form. The lead sheet refuses rows sent
+  // unrealistically fast (bots). It never affects the Call / WhatsApp hand-over.
+  var loadedAt = Date.now();
+  var engagedAt = 0;
+  try {
+    document.addEventListener('focusin', function (e) {
+      if (!engagedAt && e.target && e.target.closest && e.target.closest('form, #ptv-agent-panel')) engagedAt = Date.now();
+    }, true);
+  } catch (err) { /* old browser: falls back to page load time */ }
+
 
   // ---------------------------------------------------------------
   // Visit attribution (first touch in this browser session)
@@ -149,6 +159,7 @@
       payload = payload || {};
       if (!payload.lead_id) payload.lead_id = newLeadId();
       payload.submitted_at = new Date().toISOString();
+      payload.elapsed_ms = Math.max(0, Date.now() - (engagedAt || loadedAt));
       payload.page = location.pathname;
       var attr = readAttribution();
       payload.traffic_source = attr.traffic_source;

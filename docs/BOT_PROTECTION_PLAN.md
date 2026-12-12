@@ -1,7 +1,7 @@
 # Free bot-protection plan for the taxi enquiry forms
 
-Status: **plan only. Nothing here is switched on and no external service is contacted.**
-Needs your approval and your own credentials before any step marked **OWNER**.
+Status (12 December 2026): **Layer A is built and tested on branch `claude/bot-protection-layer-a`, not merged.** Layer B (Cloudflare Turnstile) is still only a plan: it needs your own keys.
+No external service is contacted by anything here. Steps marked **OWNER** need your approval and credentials.
 Cost target: Rs 0. Date written: 12 December 2026.
 
 ## 1. What the forms do today (from the code)
@@ -18,17 +18,29 @@ That makes strict filtering low-risk for genuine customers.
 
 ## 2. Layers, cheapest first
 
-### Layer A: no credentials, small code change (can be built right away on a branch, with tests)
-| Check | Where | What it stops | Risk to genuine visitors |
-|---|---|---|---|
-| At most 3 stored enquiries per mobile number per day | Apps Script | One number flooding the sheet | None for normal use |
-| Reject free text containing links (`http`, `www.`) or obvious spam words | Apps Script (and the form message) | Link spam | A customer pasting a Maps link; the WhatsApp handoff still carries it |
-| Minimum time on the page before submit (about 3 seconds) | Form script sends `elapsed_ms`; Apps Script drops lower values | Simple bots | None |
-| Keep the honeypot, repeat guard, hourly caps (already built) | Apps Script | Already working | None |
-| Mark spam as Cancelled daily | You | Keeps counts honest | None |
+### Layer A: built (branch `claude/bot-protection-layer-a`)
+| Check | How it works | Refusal reply (only the sheet row is refused) |
+|---|---|---|
+| **At most 3 enquiries per mobile number per day** | The Apps Script counts rows already in the sheet for that number in the last 24 hours (rolling). The same number written with spaces, with +91, or plain is counted as one number. The taxi sheet and the product sheet are counted separately. The free Google cache cannot remember for a full day, so the sheet itself is the memory. | `too many enquiries from this number today, please call instead` |
+| **Links are blocked in typed text** | Refused if name, pickup, drop, notes, products, delivery place, service, vehicle or passengers contain `http://`, `https://`, `www.`, `t.me/`, `wa.me/`, `bit.ly/` or a bare domain such as `cheap-loans.xyz` or `shop.com/offer`. Email addresses are ignored, so "my email is asha@gmail.com" is fine. Ordinary text, times ("6.30 am", "5 p.m."), "Mr. Sharma" and "3.5 km" are accepted (tested). | `links are not allowed in the enquiry text` |
+| **Forms sent unrealistically fast are rejected** | `js/tracking.js` measures the time from the visitor's first tap in the form (or the chat assistant), or from page load if there was none, and sends it as `elapsed_ms`. The Apps Script refuses anything under 3,000 ms, a missing value, or an absurd one. The time itself is **not stored** anywhere. | `form sent too quickly` |
 
-Tests to add: a mock test for each rule (daily cap, link rejection, fast submit) next to the existing 24 receiver tests, plus a form test that the
-WhatsApp and call handoff still happens when the endpoint rejects. Expected effort: about half a day.
+Already in place from before: honeypot, repeat guards, hourly caps, size limit, lockout, tap retention.
+
+**Genuine customers are never blocked from reaching you.** The refusal happens inside the spreadsheet script, after the visitor has already been handed to Call and WhatsApp.
+The website never waits for the reply (it cannot read it), so the "Call" and "WhatsApp" buttons and the pre-filled message appear in every case.
+This is tested in a real browser for the instant-submit case, the unreachable-server case, the typed-link case and the contact-page form.
+
+Honest limits of Layer A:
+- A determined attacker can send a made-up `elapsed_ms` such as 8000. This stops simple bots and scripts, not careful ones. Layer B is the next step for those.
+- A genuine customer who pastes a link in the message (for example a map pin) will not get a sheet row, but their WhatsApp message carries the link and reaches you. Ask them to share the pin on WhatsApp.
+- Someone who really needs more than 3 bookings in a day with one number will still reach you by phone; only the sheet is limited.
+- Customers who fill the whole form in under 3 seconds (browser autofill on a very simple form) will not get a sheet row but will still get the call/WhatsApp hand-over.
+
+If you want different numbers, they are the first lines of `apps-script/lead-receiver.gs`: `MAX_ENQUIRIES_PER_MOBILE_PER_DAY`, `MIN_FILL_MS`, `LINK_FIELDS`. If you already pasted an older script into Apps Script, paste the new one over it and deploy a new version.
+
+Tests (all passing): 8 new receiver tests (daily cap including number formats and the 24-hour roll-off and the product sheet, links refused in four fields across nine spam examples, ordinary text accepted across seven examples, fast / missing / invalid timing refused across eight cases, realistic timings accepted, taps unaffected), 5 new browser tests, and one added check in the assistant test.
+A bug was found by these tests and fixed: two different product enquiries from the same mobile within 10 minutes were being merged as a "duplicate"; the product name is now part of the duplicate check.
 
 ### Layer B: free bot check (Cloudflare Turnstile): **OWNER credentials needed**
 Recommended over a classic CAPTCHA because visitors usually see no puzzle.
@@ -64,7 +76,7 @@ Things to verify before enabling (I cannot confirm them from here):
 - It will not make a lead "genuine". The dashboard figure stays "Enquiries not cancelled".
 
 ## 4. Recommended order
-1. Now: owner approves Layer A. I build it on a new branch (not in PR #17 or #18, which stay small), with tests.
+1. Done: Layer A built on its own branch (PR #17 and #18 untouched), with tests. Waiting for your approval to open a pull request.
 2. Before or soon after launch: owner creates the free Turnstile site and secret. I build Layer B.
 3. Watch the sheet for two weeks after launch; add rules only for abuse that actually appears.
 4. Revisit proxy-level limits only with a custom domain and real evidence.

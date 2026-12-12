@@ -57,6 +57,12 @@ var MAX_EVENTS_PER_HOUR = 600;     // whole-site cap on stored button taps per h
 var EVENT_REPEAT_SECONDS = 10;     // the same tap on the same page inside this window counts once
 var LEAD_REPEAT_SECONDS = 600;     // the same mobile + date + places inside this window counts once
 var MAX_BAD_KEYS_PER_HOUR = 10;    // wrong dashboard keys allowed per hour before it locks
+// Bot protection, layer A (see docs/BOT_PROTECTION_PLAN.md). These only decide whether a row is
+// STORED in the sheet. The website always hands the visitor to Call / WhatsApp regardless.
+var MAX_ENQUIRIES_PER_MOBILE_PER_DAY = 3;  // stored enquiries per mobile number in any rolling 24 hours
+var MIN_FILL_MS = 3000;                    // a form sent sooner than this after the visitor started is a bot
+var MAX_FILL_MS = 7 * 86400000;            // absurd values are treated as missing
+var LINK_FIELDS = ['name', 'pickup', 'drop', 'notes', 'products', 'delivery_place', 'service', 'vehicle', 'passengers'];
 // Data retention. Button taps hold no name or number; they are deleted after this many days
 // (checked automatically, and once the log passes EVENT_MAX_ROWS the oldest are removed first).
 var EVENT_RETENTION_DAYS = 90;
@@ -129,14 +135,31 @@ function handleLead_(d) {
   var leadId = String(d.lead_id || '').trim();
   if (!/^[A-Z0-9]{6,24}$/.test(leadId)) return { ok: false, error: 'bad lead id' };
 
+  // Layer A, check 1: a real person needs a few seconds to fill a form. The page sends how long
+  // the visitor was on the form (elapsed_ms); a missing, tiny or absurd value is treated as a bot.
+  var elapsed = Number(d.elapsed_ms);
+  if (!isFinite(elapsed) || elapsed < MIN_FILL_MS || elapsed > MAX_FILL_MS) return { ok: false, error: 'form sent too quickly' };
+
+  // Layer A, check 2: no links in the text the customer typed (link spam). The customer's own
+  // WhatsApp message is unaffected: only the sheet row is refused.
+  for (var i = 0; i < LINK_FIELDS.length; i++) {
+    if (containsLink_(d[LINK_FIELDS[i]])) return { ok: false, error: 'links are not allowed in the enquiry text' };
+  }
+
   // Spam guards: the same enquiry re-sent with a new id, and a flood of enquiries.
-  var repeatKey = ['lead', mobile, String(d.travel_date || ''), String(d.pickup || '').slice(0, 40), String(d.drop || '').slice(0, 40)].join('|');
+  var repeatKey = ['lead', mobile, String(d.travel_date || ''), String(d.pickup || '').slice(0, 40), String(d.drop || '').slice(0, 40), String(d.products || '').slice(0, 40)].join('|');
   if (seenRecently_(repeatKey, LEAD_REPEAT_SECONDS)) return { ok: true, duplicate: true };
   if (overLimit_('lead', MAX_LEADS_PER_HOUR, false)) return { ok: false, error: 'busy, please call instead' };
 
   var isProduct = type === 'product';
   var columns = isProduct ? PRODUCT_COLUMNS : TAXI_COLUMNS;
   var sheet = getSheet_(isProduct ? PRODUCT_SHEET : TAXI_SHEET, columns);
+
+  // Layer A, check 3: at most MAX_ENQUIRIES_PER_MOBILE_PER_DAY stored per mobile number in 24 hours.
+  // Counted from the sheet itself, because the free cache cannot remember anything for a full day.
+  if (countRecentForMobile_(sheet, columns, mobile) >= MAX_ENQUIRIES_PER_MOBILE_PER_DAY) {
+    return { ok: false, error: 'too many enquiries from this number today, please call instead' };
+  }
 
   // The same lead can arrive twice (double tap, retry): store it once.
   var last = sheet.getLastRow();
@@ -165,6 +188,36 @@ function handleLead_(d) {
     } catch (mailErr) { /* a failed email must never lose the lead */ }
   }
   return { ok: true, lead_id: leadId };
+}
+
+/** True if the text contains a web link: http(s)://, www., or a bare domain such as example.com/xyz. */
+function containsLink_(value) {
+  if (value === undefined || value === null) return false;
+  var t = String(value).toLowerCase().replace(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g, ' '); // ignore email addresses
+  if (/(https?:\/\/|www\.|ftp:\/\/|\bt\.me\/|\bwa\.me\/|\bbit\.ly\/)/.test(t)) return true;
+  return /\b[a-z0-9][a-z0-9\-]*\.(com|in|net|org|info|biz|xyz|top|site|online|shop|live|link|click|ru|cn|co|io|me|ly)(\/|\b)/.test(t);
+}
+
+/** How many rows for this mobile number were stored in the last 24 hours (rolling). */
+function countRecentForMobile_(sheet, columns, mobile) {
+  var last = sheet.getLastRow();
+  if (last <= 1) return 0;
+  var timeCol = -1, mobileCol = -1;
+  for (var i = 0; i < columns.length; i++) {
+    if (columns[i][1] === '_received') timeCol = i + 1;
+    if (columns[i][1] === 'mobile') mobileCol = i + 1;
+  }
+  if (timeCol < 0 || mobileCol < 0) return 0;
+  var cutoff = Date.now() - 86400000;
+  var times = sheet.getRange(2, timeCol, last - 1, 1).getValues();
+  var mobiles = sheet.getRange(2, mobileCol, last - 1, 1).getValues();
+  var wanted = mobile.replace(/^\+/, '').slice(-10);
+  var n = 0;
+  for (var j = 0; j < times.length; j++) {
+    var m = String(mobiles[j][0]).replace(/^'/, '').replace(/^\+/, '').slice(-10);
+    if (m === wanted && new Date(times[j][0]).getTime() >= cutoff) n++;
+  }
+  return n;
 }
 
 function handleEvent_(d) {

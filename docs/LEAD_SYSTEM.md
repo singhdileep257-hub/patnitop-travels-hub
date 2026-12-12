@@ -41,6 +41,7 @@ The web-app address has to be public so the website can call it, so these limits
 - The same Call/WhatsApp/email tap on the same page inside 10 seconds counts once.
 - At most 600 taps and 60 enquiries are stored per hour for the whole site. When the enquiry cap is hit, the visitor is told to phone instead.
 - The same mobile + date + pickup + drop sent again within 10 minutes counts once.
+- Layer A (branch `claude/bot-protection-layer-a`): at most 3 stored enquiries per mobile number in any 24 hours; links (`http`, `www.`, bare domains) are refused in typed text; forms sent in under 3 seconds, or with no timing, are refused. Only the sheet row is refused; the visitor always still gets Call and WhatsApp. Details in `docs/BOT_PROTECTION_PLAN.md`.
 - Requests over 20,000 characters are refused. Error replies do not show internal details.
 - After 10 wrong dashboard keys in an hour the dashboard locks until the hour ends.
 - Button-tap records (no names or numbers) are deleted after 90 days, and the log is kept under 5,000 rows. Enquiry rows are never deleted automatically: delete them by hand when you no longer need them, and when a customer asks.

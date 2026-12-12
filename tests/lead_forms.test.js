@@ -49,7 +49,12 @@ async function test(name, fn) {
     await page.route('**/*', route => {
       const u = route.request().url(), m = route.request().method();
       if (u.startsWith(LEAD_URL)) {
-        if (m === 'POST') { page.posts.push(JSON.parse(route.request().postData())); return route.fulfill({ status: 200, body: '{"ok":true}' }); }
+        if (m === 'POST') {
+          page.posts.push(JSON.parse(route.request().postData()));
+          if (opts.leadMode === 'abort') return route.abort('failed');   // endpoint unreachable
+          if (opts.leadMode === 'reject') return route.fulfill({ status: 200, body: '{"ok":false,"error":"form sent too quickly"}' }); // a layer A refusal
+          return route.fulfill({ status: 200, body: '{"ok":true}' });
+        }
         page.gets.push(u);
         return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(opts.stats || { ok: false, error: 'bad key' }) });
       }
@@ -141,6 +146,67 @@ async function test(name, fn) {
     await fillForm(page); await page.click('#route-enquiry-form button[type=submit]'); await page.waitForSelector('#route-form-success.show');
     assert.strictEqual(page.posts.length, 0);
     assert.strictEqual(await page.locator('#route-form-success a[href="tel:+919103331334"]').count(), 1);
+  });
+
+
+  // ---- Bot protection layer A: the form tells the server how long the visitor took ----
+  async function assertHandoff(page, label) {
+    await page.waitForSelector('#route-form-success.show', { timeout: 5000 });
+    const box = page.locator('#route-form-success');
+    const links = await box.locator('a').evaluateAll(as => as.map(a => a.getAttribute('href')));
+    assert.strictEqual(links[0], 'tel:+919103331334', label + ': Call link present and first');
+    assert(/^https:\/\/wa\.me\/919103331334\?text=/.test(links[1]), label + ': WhatsApp link present');
+    assert(/not a confirmed booking/i.test(await box.innerText()), label + ': honest wording');
+    assert(!/submitted successfully|booking confirmed|you are booked/i.test(await box.innerText()), label + ': no false confirmation');
+    return links;
+  }
+
+  await test('layer A: every lead carries the time spent on the form, counted from the first tap in the form', async () => {
+    const page = await open('/ramban-taxi-service.html');
+    await page.focus('#rf-name');
+    await page.waitForTimeout(3200);
+    await fillForm(page); await page.click('#route-enquiry-form button[type=submit]');
+    await assertHandoff(page, 'slow human');
+    const L = page.posts.find(p => p.type === 'taxi');
+    assert.strictEqual(typeof L.elapsed_ms, 'number'); assert(L.elapsed_ms >= 3000, 'at least 3s counted, got ' + L.elapsed_ms);
+    assert(L.elapsed_ms < 60000, 'sane value, got ' + L.elapsed_ms);
+  });
+
+  await test('layer A: a form sent instantly is flagged as too fast by its own timing, and the customer STILL gets Call and WhatsApp', async () => {
+    const page = await open('/katra-to-jammu-taxi.html', { leadMode: 'reject' });
+    await fillForm(page); await page.click('#route-enquiry-form button[type=submit]');
+    const links = await assertHandoff(page, 'server refused');
+    const L = page.posts.find(p => p.type === 'taxi');
+    assert(L.elapsed_ms < 3000, 'fast fill reports a small time, got ' + L.elapsed_ms);
+    assert(links.length >= 2);
+    assert.deepStrictEqual(page.errors, [], 'no script errors');
+  });
+
+  await test('layer A: if the lead endpoint is unreachable the customer STILL gets Call and WhatsApp, and no error is shown', async () => {
+    const page = await open('/tempo-traveller-booking.html', { leadMode: 'abort' });
+    await fillForm(page); await page.click('#route-enquiry-form button[type=submit]');
+    await assertHandoff(page, 'endpoint down');
+    assert.deepStrictEqual(page.errors, [], 'no script errors');
+  });
+
+  await test('layer A: a customer who types a link still gets the WhatsApp message with that link (only the sheet row is refused)', async () => {
+    const page = await open('/jammu-airport-taxi.html', { leadMode: 'reject' });
+    await fillForm(page, { message: 'My pickup pin: https://maps.app.goo.gl/example123' });
+    await page.click('#route-enquiry-form button[type=submit]');
+    const links = await assertHandoff(page, 'link in message');
+    assert(decodeURIComponent(links[1]).includes('https://maps.app.goo.gl/example123'), 'WhatsApp text carries the customer link');
+  });
+
+  await test('layer A: the contact-page form also sends timing, and keeps the hand-over when the server refuses', async () => {
+    const page = await open('/contact.html', { leadMode: 'reject' });
+    await page.fill('#name', 'Ravi'); await page.fill('#mobile', '9811122233'); await page.fill('#pickup', 'Katra'); await page.fill('#drop', 'Patnitop');
+    await page.fill('#travel_date', tomorrow()); await page.fill('#passengers', '2');
+    await page.click('#enquiry-form button[type=submit]'); await page.waitForSelector('#form-success.show');
+    const L = page.posts.find(p => p.type === 'taxi');
+    assert.strictEqual(typeof L.elapsed_ms, 'number'); assert(L.elapsed_ms >= 0);
+    const links = await page.locator('#form-success a').evaluateAll(as => as.map(a => a.getAttribute('href')));
+    assert(links.includes('tel:+919103331334'), 'Call link shown'); assert(links.some(h => /^https:\/\/wa\.me\/919103331334/.test(h)), 'WhatsApp link shown');
+    assert.deepStrictEqual(page.errors, [], 'no script errors');
   });
 
   await test('Call and WhatsApp taps are recorded as separate events with page, position and source', async () => {

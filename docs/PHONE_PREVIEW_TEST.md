@@ -30,6 +30,13 @@ Nothing here publishes anything: a preview is a private test copy.
    **this is an enquiry, not a confirmed booking**. It must **not** say "booked" or "submitted successfully".
 10. The keyboard should not zoom the page when you tap a field.
 
+**C2. Call and WhatsApp always work (bot protection, only on the branch that has it)**
+These checks matter only after `claude/bot-protection-layer-a` is part of the preview you open.
+- Fill and submit a form very quickly (under 3 seconds, for example using autofill). You should still see the
+  "details are ready" box with **Call** first and **WhatsApp** second. The sheet may refuse the row; you will not notice.
+- Put a web link in the message box (for example `https://maps.app.goo.gl/example`) and submit. The WhatsApp message must contain your link.
+- Turn on aeroplane mode, submit, and check that Call and WhatsApp still appear.
+
 **D. Chat assistant**
 11. Tap the round chat button, choose "Book a Taxi" > "Nathatop & Sanasar Sightseeing" and start an enquiry.
     At the vehicle step Tempo Traveller and Urbania must not appear.

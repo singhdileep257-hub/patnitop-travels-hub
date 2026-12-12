@@ -58,7 +58,7 @@ function makeEnv({ notify = '' } = {}) {
   return { sandbox, sheets, mails, post };
 }
 
-const good = (o = {}) => Object.assign({ lead_id: 'LABC123XYZ', type: 'taxi', source: 'agent', service: 'Katra to Patnitop', name: 'Asha', mobile: '98765 43210', pickup: 'Katra', drop: 'Patnitop', consent_followup: 'Yes' }, o);
+const good = (o = {}) => Object.assign({ lead_id: 'LABC123XYZ', type: 'taxi', source: 'agent', service: 'Katra to Patnitop', name: 'Asha', mobile: '98765 43210', pickup: 'Katra', drop: 'Patnitop', consent_followup: 'Yes', elapsed_ms: 8000 }, o);
 let passed = 0, failed = 0;
 function test(name, fn) { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + e.message); } }
 
@@ -126,7 +126,7 @@ test('honeypot submissions are dropped without storing anything', () => {
 
 test('spreadsheet formulas are neutralised and long text is capped', () => {
   const { post, sheets } = makeEnv();
-  post(good({ name: '=HYPERLINK("http://evil","x")', notes: '+1+1', pickup: 'A'.repeat(5000) }));
+  post(good({ name: '=SUM(1,1)', notes: '+1+1', pickup: 'A'.repeat(5000) }));
   const row = sheets['Leads'].rows[1];
   assert(row[6].startsWith("'="), 'name formula escaped');
   assert(row[17].startsWith("'+"), 'notes formula escaped');
@@ -285,6 +285,105 @@ test('old button taps are deleted after the retention period; recent ones stay',
   sandbox.pruneOldEvents();
   assert(sheets['Events'].rows.slice(1).every(r => new Date(r[0]).getTime() > Date.now() - 91 * 86400000));
   assert.strictEqual(sheets['Events'].rows.length, 2, 'only the recent tap remains');
+});
+
+
+// ---------------------------------------------------------------------------
+// Bot protection, layer A
+// ---------------------------------------------------------------------------
+test('layer A / daily cap: a 4th enquiry from the same mobile in 24 hours is refused, others are not', () => {
+  const { post, sheets } = makeEnv();
+  const send = (id, extra = {}) => post(good(Object.assign({ lead_id: id, mobile: '9811111111', pickup: 'P' + id, drop: 'D' + id }, extra)));
+  assert.strictEqual(send('LDAY00001').ok, true);
+  assert.strictEqual(send('LDAY00002').ok, true);
+  assert.strictEqual(send('LDAY00003').ok, true);
+  const fourth = send('LDAY00004');
+  assert.strictEqual(fourth.ok, false);
+  assert(/too many enquiries/.test(fourth.error), fourth.error);
+  assert.strictEqual(sheets['Leads'].rows.length - 1, 3, 'only 3 stored');
+  // a different mobile is unaffected
+  assert.strictEqual(post(good({ lead_id: 'LDAY00005', mobile: '9822222222' })).ok, true);
+  // the same number written differently is still the same number
+  assert.strictEqual(send('LDAY00006', { mobile: '+91 98111 11111' }).ok, false);
+  assert.strictEqual(send('LDAY00007', { mobile: '098111-11111'.replace(/^0/, '') }).ok, false);
+});
+
+test('layer A / daily cap: enquiries older than 24 hours no longer count', () => {
+  const { post, sheets } = makeEnv();
+  const send = id => post(good({ lead_id: id, mobile: '9833333333', pickup: 'P' + id, drop: 'D' + id }));
+  send('LOLD00001'); send('LOLD00002'); send('LOLD00003');
+  assert.strictEqual(send('LOLD00004').ok, false, 'blocked today');
+  const old = new Date(Date.now() - 25 * 3600 * 1000);
+  for (let i = 1; i <= 3; i++) sheets['Leads'].rows[i][0] = old;       // pretend they were sent yesterday
+  assert.strictEqual(send('LOLD00005').ok, true, 'allowed again after 24 hours');
+});
+
+test('layer A / daily cap also protects the product enquiry sheet and never touches other sheets', () => {
+  const { post, sheets } = makeEnv();
+  const prod = id => post({ lead_id: id, type: 'product', source: 'x', name: 'Asha', mobile: '9844444444', products: 'Honey ' + id, elapsed_ms: 9000 });
+  assert(prod('LPROD0001').ok && prod('LPROD0002').ok && prod('LPROD0003').ok);
+  assert.strictEqual(prod('LPROD0004').ok, false);
+  assert.strictEqual(post(good({ lead_id: 'LTAXI0001', mobile: '9844444444' })).ok, true, 'taxi sheet is counted separately');
+});
+
+test('layer A / links: http, https, www and bare domains are refused in every typed field', () => {
+  const bad = [
+    'visit http://spam.example now', 'see https://spam.example/x', 'go to www.spam.example', 'WWW.SPAM.EXAMPLE',
+    'earn money at cheap-loans.xyz', 'click bit.ly/abc123', 'join t.me/channel', 'wa.me/911234567890', 'order at shop.com/offer'
+  ];
+  bad.forEach((text, i) => {
+    for (const field of ['notes', 'name', 'pickup', 'drop']) {
+      const { post, sheets } = makeEnv();
+      const r = post(good({ lead_id: 'LLINK' + i + field.slice(0, 2).toUpperCase() + '01', [field]: text, name: field === 'name' ? text : 'Asha' }));
+      assert.strictEqual(r.ok, false, `${field}: "${text}" should be refused`);
+      assert(/links are not allowed/.test(r.error), r.error);
+      assert(!sheets['Leads'] || sheets['Leads'].rows.length <= 1, 'nothing stored');
+    }
+  });
+});
+
+test('layer A / links: ordinary customer text, places, times and emails are NOT refused', () => {
+  const okTexts = [
+    'Need an Innova from Katra station at 6.30 am, 5 people, 2 big bags',
+    'Please call after 5 p.m. Thank you.',
+    'Pickup: Jammu Airport (IXJ), drop Patnitop, return on 2nd Jan',
+    "Mr. Sharma's family of 4, Dzire preferred",
+    'my email is asha.k@gmail.com if you cannot reach me',
+    'Hotel near Nathatop & Sanasar, budget friendly', 'Room 3.5 km from Kud'
+  ];
+  okTexts.forEach((t, i) => {
+    const { post, sheets } = makeEnv();
+    const r = post(good({ lead_id: 'LFINE' + String(100 + i), notes: t }));
+    assert.strictEqual(r.ok, true, `should be accepted: "${t}" (${r.error})`);
+    assert.strictEqual(sheets['Leads'].rows.length, 2);
+  });
+});
+
+test('layer A / speed: forms sent too quickly, with no timing, or with absurd timing are refused', () => {
+  const cases = [['0 ms', 0], ['500 ms', 500], ['2999 ms', 2999], ['missing', undefined], ['text', 'fast'], ['negative', -5], ['NaN', NaN], ['years', 9e12]];
+  cases.forEach(([label, v], i) => {
+    const { post, sheets } = makeEnv();
+    const p = good({ lead_id: 'LFAST' + String(100 + i), mobile: '98' + String(10000000 + i) });
+    if (v === undefined) delete p.elapsed_ms; else p.elapsed_ms = v;
+    const r = post(p);
+    assert.strictEqual(r.ok, false, `${label} should be refused`);
+    assert.strictEqual(r.error, 'form sent too quickly');
+    assert(!sheets['Leads'] || sheets['Leads'].rows.length <= 1, 'nothing stored');
+  });
+});
+
+test('layer A / speed: a realistic fill time is accepted (3 seconds exactly, 40 seconds, 30 minutes)', () => {
+  [3000, 40000, 1800000].forEach((ms, i) => {
+    const { post, sheets } = makeEnv();
+    assert.strictEqual(post(good({ lead_id: 'LREAL' + String(100 + i), elapsed_ms: ms })).ok, true, ms + ' ms');
+    assert.strictEqual(sheets['Leads'].rows.length, 2);
+  });
+});
+
+test('layer A: button taps (events) are not subject to the form checks', () => {
+  const { post, sheets } = makeEnv();
+  assert.strictEqual(post({ type: 'event', event: 'phone_click', page: '/', link_location: 'hero' }).ok, true);
+  assert.strictEqual(sheets['Events'].rows.length, 2);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

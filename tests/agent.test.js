@@ -170,6 +170,8 @@ async function test(name, fn) {
     await page.waitForFunction(() => true); await new Promise(r => setTimeout(r, 200));
     assert.strictEqual(page.posts.length, 1, 'exactly one lead per enquiry');
     const lead = page.posts[0];
+    assert.strictEqual(typeof lead.elapsed_ms, 'number', 'layer A: the assistant sends the time spent');
+    assert(lead.elapsed_ms >= 0 && lead.elapsed_ms < 600000, 'sane elapsed_ms: ' + lead.elapsed_ms);
     assert.strictEqual(lead.type, 'taxi'); assert.strictEqual(lead.source, 'agent');
     assert.strictEqual(lead.mobile, '9876543210'); assert.strictEqual(lead.consent_followup, 'Yes');
     assert.strictEqual(lead.trip_type, 'one-way'); assert.strictEqual(lead.quote_shown, 'No verified fare shown');
