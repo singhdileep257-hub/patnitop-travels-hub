@@ -1,57 +1,115 @@
-# Launch checklist (PR #17 and PR #18)
+# Launch checklist: PR #17 and PR #18
 
-Status date: 12 December 2026. Nothing here is merged or deployed. Merging into `main` is
-expected to publish the site through Netlify, so every step marked **OWNER** needs your approval.
+Status date: 12 December 2026. Nothing is merged or deployed. Merging into `main` is expected to
+publish the site through Netlify, so every step marked **OWNER** needs your approval.
 
-## A. Verified in the repository (commands in section E)
-- [x] `python3 build.py` succeeds and leaves no uncommitted changes (committed HTML equals build output).
-- [x] `tests/check_site.py` and all `tests/*.test.py` and `tests/*.test.js` pass (counts in section E).
-- [x] Every call and WhatsApp link uses 9103331334. The old number appears only in negative tests.
-- [x] Canonical URLs, sitemap (36 URLs for 36 indexable pages) and `robots.txt` agree.
-- [x] JSON-LD: valid JSON, plain text (no `&amp;`), FAQ text equals the visible FAQ, no rating or review markup, no geo coordinates.
-- [x] Nathatop and Sanasar are shown as eligible four-tyre vehicles only: pages, forms, and the chat assistant.
-- [x] Retired duplicate URLs `ramban-taxi.html` and `banihal-taxi.html` cannot be built, tested into the sitemap, or served (build stop, test, Netlify 301).
-- [x] Google Analytics is off (`ga4_measurement_id` empty) and the lead endpoint is off (`lead_endpoint` empty). Forms hand the visitor to call or WhatsApp and say so; no false "booked" or "submitted" message.
-- [x] Privacy page: updated date, no fixed retention period promised, Google Fonts and Maps disclosed.
+**Status words**
+- **PASS**: checked, with the evidence shown.
+- **FAIL**: checked and not right (a known defect). A fix may be ready but is not applied.
+- **NOT TESTED**: not checked here. The reason is given.
 
-## B. Not verified (be aware)
-- [ ] Netlify preview pages were not opened from this workspace (network policy). Preview "success" only means files were uploaded.
-- [ ] No external structured-data validator was run (Google Rich Results Test, Schema.org validator). Only local structural checks.
-- [ ] No Lighthouse / PageSpeed run; no real phone test. Mobile checks are Chromium emulation.
-- [ ] `tests/check_live_urls.py` needs the live site and was not run.
-- [ ] The Apps Script has only been tested against a mock, never against real Google Sheets.
-- [ ] The Google Reviews link opens the business page on Google Maps. Not confirmed as the review-writing form, so the button says "View Google Reviews".
+Commands used for the evidence are at the end (section F).
 
-## C. OWNER decisions and inputs
-1. Order of merges. Merge #17 first (use "Create a merge commit", not squash). Then #18 retargets to `main`; confirm it shows only `build.py` and `index.html`.
-2. PR #16: recommendation is to close it after #17 is merged, because #17 has the detailed Ramban and Banihal pages. Optionally port the five route-title edits ("... Service") from #16 as a small separate PR.
-3. Real GA4 Measurement ID (`G-...`) when you create one. Until then keep it empty.
-4. Apps Script `/exec` URL after you follow `docs/SETUP.md`. Until then keep `lead_endpoint` empty.
-5. Privacy wording: if you want a fixed retention period for enquiries (for example "12 months"), tell me the period; none is promised today.
-6. Custom domain: `site_url` is the Netlify address. If you attach a domain, change `site_url`, rebuild, and re-submit the sitemap.
-7. Confirm the Nathatop/Sanasar wording is how you want it said publicly.
+## 1. Build and tests
+| Item | Status | Evidence |
+|---|---|---|
+| `python3 build.py` runs and committed HTML equals its output | PASS | exit 0; `git status` empty afterwards, on both branches |
+| `tests/check_site.py` | PASS | 39 pages, 36 sitemap URLs |
+| `tests/kashmir_pages.test.py` | PASS | 17 passed, 0 failed |
+| `tests/lead_system.test.py` | PASS | 8 new pages, 25 route pages with forms, private dashboard |
+| `tests/seo_phone_schema.test.py` | PASS | 36 sitemap pages, 28 TaxiService nodes |
+| `tests/agent.test.js` | PASS | 23 passed, 0 failed |
+| `tests/lead_forms.test.js` (real Chromium, 360px and others) | PASS | 14 passed, 0 failed |
+| `tests/lead-receiver.test.js` (mock Google Apps Script) | PASS | 24 passed, 0 failed |
+| JavaScript syntax (`node --check`) | PASS | all site scripts and the Apps Script file |
+| `tests/check_live_urls.py` | NOT TESTED | needs the live site; no network access from the workspace |
 
-## D. Remaining risks
+## 2. Content, SEO and structured data
+| Item | Status | Evidence |
+|---|---|---|
+| Phone and WhatsApp numbers are 9103331334 everywhere | PASS | `seo_phone_schema` test; old number appears only in negative tests |
+| Internal links and anchors | PASS | `check_site.py`; separate scan: 2,221 references, 0 missing targets |
+| Canonical tags, sitemap (36 = 36 indexable pages), `robots.txt` | PASS | `check_site.py` |
+| Structured data: valid JSON, plain text, FAQ equals visible FAQ, no rating or review markup, no geo | PASS | local checks over 40 pages (1,371 nodes); regression check added |
+| Structured data in Google's Rich Results Test / Schema.org validator | NOT TESTED | no external validator reachable; run it yourself on 3-4 pages |
+| Eight new SEO pages: unique title, H1, description, forms, no invented prices, ratings or seat counts | PASS | tests plus reading the page source in `build.py` |
+| Nathatop and Sanasar: eligible four-tyre vehicles only (pages, forms, FAQ, chat assistant) | PASS | tests (agent 23 incl. 2 new; `lead_system` checks); fails without the fix |
+| Ramban and Banihal: one page each (`-service`); #16 duplicates cannot be built or served | PASS | merged-#16 simulation: build stopped, tests failed; Netlify 301s present |
+| Privacy page: date 12 December 2026, no invented retention promise, Google Fonts and Maps disclosed | PASS | `privacy.html`; both modes (with and without GA4 and endpoint) built and read |
+| Google Reviews button destination | PASS | the short link redirects to the Google Maps listing of Patnitop Travels Hub (not the review form) |
+| Google Reviews box styling (dashed "placeholder" border around real text) | FAIL | cosmetic; fix ready as a patch, not applied (section 5) |
+| Sitemap address is the Netlify address | FAIL until a custom domain exists | expected today; change procedure tested, see `docs/CUSTOM_DOMAIN.md` |
+
+## 3. Mobile and forms
+| Item | Status | Evidence |
+|---|---|---|
+| No sideways scrolling at 320, 360, 375, 390, 414, 430px | PASS | Chromium emulation measurement |
+| Header logo / name / phone button / menu icon spacing at 390px | PASS (after fix) | was touching (0px gap, header 106-126px tall); now 10px gap, 72px tall, 44px tap height, all six widths |
+| Tap targets 44px and sticky bar hides nothing | PASS | `lead_forms.test.js` at 360px |
+| Book Now in the mobile bar jumps to the page's own form | PASS | `lead_system.test.py`; measured `#enquiry` |
+| Forms never claim "booked" or "submitted" when nothing was saved | PASS | `lead_forms.test.js`; wording checked |
+| Chat assistant flow | PASS | `agent.test.js` |
+| Real phone (Android and iPhone) | NOT TESTED | needs you; steps in `docs/PHONE_PREVIEW_TEST.md` |
+| Netlify preview page content opened | NOT TESTED | workspace network policy blocks it; GitHub shows only "success" for PR #17 |
+| Screenshots | PASS (local) | taken from a local server copy, not from the Netlify preview |
+| Page speed (Lighthouse / PageSpeed) | NOT TESTED | no network; page is about 32 KB with no images or third-party scripts apart from Google Fonts |
+
+## 4. Lead system, analytics and privacy
+| Item | Status | Evidence |
+|---|---|---|
+| GA4 disabled (`ga4_measurement_id` empty); no Google tag in any page | PASS | config and `grep` |
+| Apps Script endpoint disabled (`lead_endpoint` empty); forms hand over to call or WhatsApp | PASS | config and tests |
+| No fake GA4 ID or Apps Script URL anywhere | PASS | config; test values were used only in scratch builds and reverted |
+| Apps Script behaviour (mock): honeypot, repeat guards, caps, size limit, lockout, retention | PASS | `lead-receiver.test.js` 24 tests |
+| Apps Script on a real Google Sheet | NOT TESTED | needs your Google account and the `/exec` URL |
+| Spam protection is strong enough to stop a determined attacker | FAIL (known limit) | no IP visibility in Apps Script; see `docs/SECURITY_REVIEW.md` for ranked improvements |
+| Dashboard key exposure | RISK, documented | key is in the query string of a request to Google, not in the site URL; see `docs/SECURITY_REVIEW.md` |
+| Customer data exposed publicly | PASS | dashboard reply is counts only: read from `buildStats_` in the Apps Script; not verified on a real sheet |
+| Consent banner if GA4 is switched on later | FAIL (not built) | decide before adding the GA4 ID |
+| Fixed retention period for enquiry details | NOT DECIDED (OWNER) | none is promised publicly |
+
+## 5. Open fixes that are ready but need your decision
+- **Reviews box (PR #18):** replace `<div class="review-placeholder">` with the site's normal solid-border
+  `<div class="card"><p>...</p></div>`. Same two files (`build.py`, `index.html`), 4 lines changed each.
+  The scratch test passed: build, all Python and JavaScript tests, and a 390px screenshot.
+  It is not pushed to #18 because #18 was approved as a small change. Say "apply the reviews box fix" and I will push it.
+- **Header spacing:** already fixed in PR #17 (commits `82a961e`, `80eb644`).
+
+## 6. Pull requests
+| Item | Status | Evidence |
+|---|---|---|
+| #17 builds, tests pass, preview deploy reported "success" | PASS | GitHub status for `5cfd653`; content of the preview not opened |
+| #18 changes exactly two files (`build.py`, `index.html`) | PASS | GitHub files list |
+| #18 base unchanged (`claude/lead-system-seo-pages`), still a draft | PASS | GitHub |
+| #18 has a Netlify preview | NOT TESTED | none exists until its base is `main` |
+| #16 left open | PASS | untouched; recommendation: close after #17 is merged (OWNER) |
+
+## 7. What you need to do (OWNER)
+1. Test the #17 preview on your phone with `docs/PHONE_PREVIEW_TEST.md` and send the result.
+2. Decide: apply the reviews box fix to #18, yes or no.
+3. Approve merging #17 ("Create a merge commit"), when you are satisfied. This will probably publish the site.
+4. After that, approve retargeting #18 to `main` and merging it.
+5. Decide what happens to #16 (recommended: close after #17).
+6. When ready: your real GA4 Measurement ID, and the Apps Script `/exec` URL (steps in `docs/SETUP.md`). Never paste passwords or keys in chat.
+7. Decide whether you want a fixed retention period for enquiries, and whether to build the free bot check from `docs/SECURITY_REVIEW.md`.
+8. When a custom domain is live: follow `docs/CUSTOM_DOMAIN.md`.
+9. After launch: submit the sitemap in Search Console and re-test on a phone.
+
+## 8. Known risks after launch
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Merging to `main` publishes immediately | Wrong content goes live | Merge only after you check the preview on a phone |
-| Public Apps Script endpoint cannot see visitor IPs | Some spam can still get in | Hourly caps, repeat guards, honeypot; mark spam Cancelled; review the sheet |
-| Dashboard key travels in the URL | Key may leak through browser history | Keep the dashboard link private; regenerate the key if shared |
-| GA4 later added without a consent banner | Privacy transparency gap | Privacy text switches automatically after rebuild; decide on a banner before enabling |
-| Tap counts are not calls or bookings | Over-reading numbers | Treat as interest signals only; confirm bookings by phone |
-| Sitemap uses the Netlify address | Wrong URLs if a domain is added | See C6 |
-| Merging #16 after #17 | Duplicate pages | Build and test now stop with a clear message; Netlify redirects the old URLs |
-| Google Business Profile unchanged | Reviews and local ranking depend on it | Separate task; not touched |
+| Merging to `main` publishes immediately | Wrong content goes live | Check the preview on a phone first |
+| Enquiry endpoint is public and cannot see visitor IPs | Some spam can get in; hourly cap can be filled | Caps and guards exist; mark spam Cancelled; add a free bot check later |
+| Tap counts are not calls or bookings | Over-reading numbers | Treat as interest only; confirm bookings by phone |
+| Google Reviews link opens the business page, not the review form | Fewer reviews written | Use the "Ask for reviews" link from your Google Business Profile when you have it (your decision; not touched here) |
+| Merging #16 after #17 | Duplicate pages | Build and tests now stop it; Netlify redirects old URLs |
+| Sitemap on Netlify address | Wrong address after a domain is added | `docs/CUSTOM_DOMAIN.md` |
+| Fonts and Maps are loaded from Google | Visitor IP goes to Google | disclosed on the privacy page |
 
-## E. Commands to reproduce
+## 9. Commands used for the evidence
 ```
-python3 build.py && git status --short      # must print nothing
+python3 build.py && git status --short          # prints nothing
 python3 tests/check_site.py
 for t in tests/*.test.py; do python3 $t; done
-for t in tests/*.test.js; do node $t; done   # needs Playwright and Chromium
+for t in tests/*.test.js; do node $t; done      # needs Playwright and Chromium
 ```
-
-## F. After launch (when you approve)
-- Open the live site on a phone: homepage, one route page, tap Call and WhatsApp, submit a test enquiry.
-- Submit `sitemap.xml` in Google Search Console and request indexing for the new pages.
-- Ask real customers for reviews using your Google review link. Never write reviews yourself.
