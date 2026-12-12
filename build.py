@@ -749,10 +749,13 @@ def build_home():
   <div class="container">
     <div class="section-head">
       <span class="eyebrow-plain">Customer reviews</span>
-      <h2>What travellers say</h2>
+      <h2>Google Reviews</h2>
     </div>
-    <div class="review-placeholder">
-      Genuine customer reviews will appear here once collected from Google Business Profile. If you have travelled with us, we would welcome your review.
+    <div class="card">
+      <p>Read what travellers have written about Patnitop Travels Hub on Google. If you have travelled with us, we would welcome your honest review.</p>
+    </div>
+    <div class="btn-row">
+      <a href="https://maps.app.goo.gl/1qgTd54KX2YBqnc27" class="btn btn-primary" target="_blank" rel="noopener">⭐ View Google Reviews</a>
     </div>
   </div>
 </section>
