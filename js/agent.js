@@ -336,7 +336,10 @@
     },
     vehicle: function (E, next) {
       addBotMessage('Any vehicle preference?');
-      var opts = AGENT_DATA.vehicles.map(function (v) {
+      // Business rule: Nathatop / Sanasar trips are for eligible four-tyre vehicles only.
+      var opts = AGENT_DATA.vehicles.filter(function (v) {
+        return !(E.meta.fourTyreOnly && (v.name === 'Tempo Traveller' || v.name === 'Urbania'));
+      }).map(function (v) {
         return { label: v.name, onClick: function () { E.a.vehicle = v.name; next(); } };
       });
       opts.push({ label: 'Not sure — please suggest', onClick: function () { E.a.vehicle = 'Not sure — please suggest'; next(); } });
@@ -427,7 +430,7 @@
     var E = {
       a: { service: route.label },
       seq: taxiSeq({ sightseeing: route.askSightseeing, hotel: route.askHotel }),
-      meta: { type: 'taxi', pickupHint: route.defaultPickup, dropHint: route.defaultDrop }
+      meta: { type: 'taxi', pickupHint: route.defaultPickup, dropHint: route.defaultDrop, fourTyreOnly: !!route.fourTyreOnly }
     };
     if (route.id === 'nathatop-sanasar') E.a.tripType = 'local-sightseeing';
     addBotMessage("Great — let's get a few details for your " + escapeHtml(route.label) + ' enquiry.');
@@ -465,7 +468,7 @@
   // ---------------------------------------------------------------
   var MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
   var MONTH_RE = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-  var VEHICLE_WORDS = [['dzire', 'Dzire'], ['ertiga', 'Ertiga'], ['innova', 'Innova / Toyota Crysta'], ['crysta', 'Innova / Toyota Crysta'], ['tempo', 'Tempo Traveller'], ['traveller', 'Tempo Traveller'], ['traveler', 'Tempo Traveller']];
+  var VEHICLE_WORDS = [['dzire', 'Dzire'], ['ertiga', 'Ertiga'], ['glanza', 'Glanza'], ['urbania', 'Urbania'], ['innova', 'Innova / Toyota Crysta'], ['crysta', 'Innova / Toyota Crysta'], ['tempo', 'Tempo Traveller'], ['traveller', 'Tempo Traveller'], ['traveler', 'Tempo Traveller']];
 
   function buildDate(y, mo, d, explicitYear) {
     var today = startOfToday();
@@ -556,6 +559,13 @@
       seq: taxiSeq({ sightseeing: false, hotel: false }),
       meta: { type: 'taxi', described: true }
     };
+    // Business rule: Nathatop / Sanasar trips are for eligible four-tyre vehicles only.
+    var tl = String(text || '').toLowerCase();
+    if ((tl.indexOf('nathatop') !== -1 || tl.indexOf('sanasar') !== -1) && (found.vehicle === 'Tempo Traveller' || found.vehicle === 'Urbania')) {
+      delete found.vehicle;
+      E.meta.fourTyreOnly = true;
+      addBotMessage('Nathatop and Sanasar trips are restricted to eligible four-tyre vehicles, so I have not used the Tempo Traveller / Urbania choice. I will ask for a vehicle again.');
+    }
     var rows = '';
     LABEL_ORDER.forEach(function (k) {
       if (found[k]) { E.a[k] = found[k]; rows += '<li><strong>' + LABELS[k] + ':</strong> ' + escapeHtml(found[k]) + '</li>'; }

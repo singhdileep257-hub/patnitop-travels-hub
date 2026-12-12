@@ -9,6 +9,8 @@ const vm = require('vm');
 function makeEnv({ notify = '' } = {}) {
   const sheets = {};
   const mails = [];
+  const props = {};
+  const cache = new Map();
   function Sheet(name) {
     const rows = [];
     return {
@@ -16,9 +18,11 @@ function makeEnv({ notify = '' } = {}) {
       getLastRow: () => rows.length,
       getMaxRows: () => Math.max(rows.length, 1000),
       appendRow: r => { rows.push(r.slice()); },
+      deleteRows: (start, n) => { rows.splice(start - 1, n); },
       setFrozenRows: n => { sheets[name].frozen = n; },
       getRange(r, c, nr, nc) {
         return {
+          getValues() { const out = []; for (let i = r - 1; i < Math.min(rows.length, r - 1 + nr); i++) out.push(rows[i].slice(c - 1, c - 1 + nc)); return out; },
           setFontWeight() {}, setDataValidation(rule) { sheets[name].validations.push({ r, c, rule }); },
           createTextFinder(text) {
             return { matchEntireCell() { return this; }, findNext() { for (let i = r - 1; i < rows.length; i++) if (String(rows[i][c - 1]) === text) return {}; return null; } };
@@ -39,6 +43,11 @@ function makeEnv({ notify = '' } = {}) {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
     MailApp: { sendEmail: (...a) => mails.push(a) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+    Utilities: { formatDate: (d) => new Date(d).toISOString().slice(0, 10), getUuid: () => require('crypto').randomUUID() },
+    CacheService: { getScriptCache: () => ({ get: k => (cache.has(k) ? cache.get(k) : null), put: (k, v) => { cache.set(k, v); } }) },
+    Session: { getScriptTimeZone: () => 'Asia/Kolkata' },
+    Logger: { log() {} },
     console
   };
   vm.createContext(sandbox);
@@ -131,6 +140,151 @@ test('email notification is optional, and a mail failure never loses the lead', 
   env = makeEnv({ notify: 'owner@example.com' });
   env.sandbox.MailApp.sendEmail = () => { throw new Error('quota'); };
   assert.strictEqual(env.post(good()).ok, true); assert.strictEqual(env.sheets['Leads'].rows.length, 2);
+});
+
+
+// ---------------------------------------------------------------
+// Click events, attribution and the dashboard stats endpoint
+// ---------------------------------------------------------------
+test('leads store traffic source, landing page and referrer', () => {
+  const { post, sheets } = makeEnv();
+  post(good({ source: 'route-form', traffic_source: 'google_organic', landing_page: '/ramban-taxi-service.html', referrer: 'www.google.com' }));
+  const head = sheets['Leads'].rows[0], row = sheets['Leads'].rows[1];
+  assert.strictEqual(row[head.indexOf('Traffic source')], 'google_organic');
+  assert.strictEqual(row[head.indexOf('Landing page')], '/ramban-taxi-service.html');
+  assert.strictEqual(row[head.indexOf('Referrer')], 'www.google.com');
+});
+
+test('button-tap events go to the Events tab, never into Leads', () => {
+  const { post, sheets } = makeEnv();
+  assert.strictEqual(post({ type: 'event', event: 'phone_click', page: '/jammu-airport-taxi.html', link_location: 'mobile_bar', traffic_source: 'direct' }).ok, true);
+  assert.strictEqual(post({ type: 'event', event: 'whatsapp_click', page: '/', link_location: 'hero' }).ok, true);
+  assert.strictEqual(sheets['Events'].rows.length, 3);
+  assert(!sheets['Leads'] || sheets['Leads'].rows.length <= 1, 'a click is not a lead');
+});
+
+test('unknown event names are rejected and nothing is stored', () => {
+  const { post, sheets } = makeEnv();
+  assert.strictEqual(post({ type: 'event', event: 'confirmed_booking' }).error, 'bad event');
+  assert(!sheets['Events'] || sheets['Events'].rows.length <= 1);
+});
+
+test('stats are refused without a key, with a wrong key, and when no key was ever created', () => {
+  const env = makeEnv();
+  assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats', key: 'x' } }).text).ok, false);
+  const key = env.sandbox.createDashboardKey();
+  assert(/^[a-f0-9]{32}$/.test(key));
+  assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats' } }).text).error, 'bad key');
+  assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats', key: 'wrong' } }).text).error, 'bad key');
+  assert.strictEqual(JSON.parse(env.sandbox.doGet({ parameter: { action: 'stats', key } }).text).ok, true);
+});
+
+test('stats count enquiries, clicks and confirmed bookings separately', () => {
+  const env = makeEnv(); const { post, sheets, sandbox } = env;
+  const key = sandbox.createDashboardKey();
+  post(good({ lead_id: 'LAAAAAA01', mobile: '9876500001', source: 'route-form', traffic_source: 'google_organic', landing_page: '/katra-to-jammu-taxi.html' }));
+  post(good({ lead_id: 'LAAAAAA02', mobile: '9876500002', source: 'agent', traffic_source: 'direct', landing_page: '/' }));
+  post(good({ lead_id: 'LAAAAAA03', mobile: '9876500003', source: 'contact-form', traffic_source: 'google_organic', landing_page: '/' }));
+  // different pages, so the repeat-tap guard does not merge them
+  for (let i = 0; i < 5; i++) post({ type: 'event', event: 'phone_click', page: '/p' + i + '.html', link_location: 'mobile_bar' });
+  for (let i = 0; i < 2; i++) post({ type: 'event', event: 'whatsapp_click', page: '/w' + i + '.html', link_location: 'hero' });
+  let st = JSON.parse(sandbox.doGet({ parameter: { action: 'stats', key } }).text);
+  assert.strictEqual(st.totals.enquiries, 3);
+  assert.strictEqual(st.totals.confirmed, 0, 'nothing is confirmed until the owner sets Status by hand');
+  assert.strictEqual(st.totals.call_clicks, 5);
+  assert.strictEqual(st.totals.whatsapp_clicks, 2);
+  assert.strictEqual(st.totals.form_submissions, 2);
+  assert.strictEqual(st.totals.assistant_submissions, 1);
+  assert.strictEqual(st.by_source.google_organic, 2);
+  // owner marks one Confirmed and one Cancelled in the sheet
+  sheets['Leads'].rows[1][2] = 'Confirmed'; sheets['Leads'].rows[2][2] = 'Cancelled';
+  st = JSON.parse(sandbox.doGet({ parameter: { action: 'stats', key } }).text);
+  assert.strictEqual(st.totals.confirmed, 1);
+  assert.strictEqual(st.totals.cancelled, 1);
+  assert.strictEqual(st.totals.genuine, 2, 'genuine = not marked Cancelled');
+  assert.strictEqual(st.totals.call_clicks, 5, 'clicks never become bookings');
+});
+
+test('stats never contain names, mobile numbers or message text', () => {
+  const env = makeEnv(); const { post, sandbox } = env;
+  const key = sandbox.createDashboardKey();
+  post(good({ lead_id: 'LPRIVATE01', name: 'Secret Person', mobile: '9876543210', notes: 'private note text' }));
+  const text = sandbox.doGet({ parameter: { action: 'stats', key } }).text;
+  assert(!/Secret Person|9876543210|private note text/.test(text), 'no personal data in stats');
+});
+
+test('stats counts stay numeric when a source is a built-in object name', () => {
+  const env = makeEnv(); const { post, sandbox } = env;
+  const key = sandbox.createDashboardKey();
+  post(good({ lead_id: 'LPROTO001', traffic_source: 'constructor', service: 'toString' }));
+  const st = JSON.parse(sandbox.doGet({ parameter: { action: 'stats', key } }).text);
+  assert.strictEqual(st.by_source.constructor, 1);
+  assert.strictEqual(st.by_service.toString, 1);
+});
+
+
+test('the same tap on the same page inside the repeat window is counted once', () => {
+  const { post, sheets } = makeEnv();
+  for (let i = 0; i < 5; i++) post({ type: 'event', event: 'phone_click', page: '/', link_location: 'mobile_bar' });
+  assert.strictEqual(sheets['Events'].rows.length, 2, 'header + 1 event');
+});
+
+test('button taps stop being stored after the hourly cap', () => {
+  const { post, sheets, sandbox } = makeEnv();
+  for (let i = 0; i < 650; i++) post({ type: 'event', event: 'phone_click', page: '/p' + i, link_location: 'hero' });
+  assert.strictEqual(sheets['Events'].rows.length - 1, 600);
+});
+
+test('the same enquiry re-sent with a new lead id inside 10 minutes is stored once', () => {
+  const { post, sheets } = makeEnv();
+  post(good({ lead_id: 'LFIRST0001', travel_date: '2026-12-20' }));
+  const again = post(good({ lead_id: 'LSECOND002', travel_date: '2026-12-20' }));
+  assert.strictEqual(again.duplicate, true);
+  assert.strictEqual(sheets['Leads'].rows.length, 2);
+  post(good({ lead_id: 'LTHIRD0003', travel_date: '2026-12-21' }));
+  assert.strictEqual(sheets['Leads'].rows.length, 3, 'a different date is a different enquiry');
+});
+
+test('enquiries stop being stored after the hourly cap and the caller is told to phone', () => {
+  const { post, sheets } = makeEnv();
+  let last;
+  for (let i = 0; i < 65; i++) last = post(good({ lead_id: 'LFLOOD' + String(1000 + i), mobile: '9' + String(800000000 + i) }));
+  assert.strictEqual(sheets['Leads'].rows.length - 1, 60);
+  assert.strictEqual(last.ok, false);
+  assert.strictEqual(last.error, 'busy, please call instead');
+});
+
+test('oversized requests are refused and error replies do not leak internals', () => {
+  const { post, sheets } = makeEnv();
+  const big = post(good({ notes: 'x'.repeat(25000) }));
+  assert.strictEqual(big.error, 'too large');
+  assert(!sheets['Leads'] || sheets['Leads'].rows.length <= 1);
+  const bad = post('not json');
+  assert.strictEqual(bad.error, 'could not process the request');
+});
+
+test('the dashboard locks after repeated wrong keys, even for the right key', () => {
+  const { sandbox } = makeEnv();
+  const key = sandbox.createDashboardKey();
+  for (let i = 0; i < 10; i++) sandbox.doGet({ parameter: { action: 'stats', key: 'wrong' + i } });
+  const r = JSON.parse(sandbox.doGet({ parameter: { action: 'stats', key } }).text);
+  assert.strictEqual(r.ok, false);
+  assert(/locked/.test(r.error));
+});
+
+test('old button taps are deleted after the retention period; recent ones stay', () => {
+  const { post, sheets, sandbox } = makeEnv();
+  post({ type: 'event', event: 'phone_click', page: '/seed', link_location: 'hero' });
+  const old = new Date(Date.now() - 120 * 86400000);
+  for (let i = 0; i < 20; i++) sheets['Events'].rows.push([old, 'phone_click', '/old' + i, 'hero', '', '', '']);
+  sandbox.pruneOldEvents();
+  const times = sheets['Events'].rows.slice(1).map(r => new Date(r[0]).getTime());
+  // rows are appended in time order in real use; here the seed row (recent) precedes the old ones,
+  // so prune stops at the first recent row. Make the order realistic and re-check:
+  sheets['Events'].rows.splice(1, 0, ...sheets['Events'].rows.splice(2));
+  sandbox.pruneOldEvents();
+  assert(sheets['Events'].rows.slice(1).every(r => new Date(r[0]).getTime() > Date.now() - 91 * 86400000));
+  assert.strictEqual(sheets['Events'].rows.length, 2, 'only the recent tap remains');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

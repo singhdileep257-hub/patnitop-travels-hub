@@ -51,14 +51,14 @@ async function test(name, fn) {
   async function newPage(url, { viewport, mutateData } = {}) {
     const ctx = await browser.newContext({ viewport: viewport || { width: 1100, height: 800 } });
     const page = await ctx.newPage();
-    page.posts = []; page.errors = [];
+    page.posts = []; page.events = []; page.errors = [];
     page.on('pageerror', e => page.errors.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push('console: ' + m.text()); });
     await page.route('**/*', route => {
       const u = route.request().url();
       if (u === LEAD_URL) {
         if (page.failLead) return route.abort('failed');
-        page.posts.push(JSON.parse(route.request().postData())); return route.fulfill({ status: 200, body: '{"ok":true}' });
+        const body = JSON.parse(route.request().postData()); (body.type === 'event' ? page.events : page.posts).push(body); return route.fulfill({ status: 200, body: '{"ok":true}' });
       }
       if (u.startsWith(base)) {
         if (mutateData && u.endsWith('/js/agent-data.js')) {
@@ -282,6 +282,34 @@ async function test(name, fn) {
     const page = await newPage('/index.html', { mutateData: withRates(rates) });
     await katraFlow(page, { vehicle: 'Not sure — please suggest', confirm: false });
     assert(!/₹/.test(await bodyText(page)));
+  });
+
+  await test('Nathatop & Sanasar enquiry: Tempo Traveller and Urbania are not offered, four-tyre cars are', async () => {
+    const page = await newPage('/nathatop-sanasar-taxi.html', { mutateData: withEndpoint });
+    await openAgent(page);
+    await choose(page, '🚕 Book a Taxi');
+    await choose(page, 'Nathatop & Sanasar Sightseeing');
+    await choose(page, '📝 Start Enquiry');
+    await answer(page, 'Asha Test');
+    await answer(page, '98765 43210');
+    await answer(page, daysFromNow(10));
+    await answer(page, 'Hotel in Patnitop');
+    await answer(page, 'Nathatop');
+    await answer(page, '4');
+    await page.waitForSelector('#ptv-agent-body button:has-text("Dzire")');
+    const labels = await page.locator('#ptv-agent-body button:not([disabled])').allInnerTexts();
+    assert(labels.some(l => /Dzire/.test(l)), 'four-tyre cars must be offered');
+    assert(!labels.some(l => /Tempo Traveller|Urbania/.test(l)), 'Tempo Traveller / Urbania must not be offered, got: ' + labels.join(' | '));
+  });
+
+  await test('free text: Tempo Traveller for Nathatop is not carried into the enquiry', async () => {
+    const page = await newPage('/index.html', { mutateData: withEndpoint });
+    await openAgent(page);
+    await choose(page, '✍️ Describe my trip');
+    await answer(page, 'from Patnitop to Nathatop on 25 December for 10 people, tempo traveller, my name is Asha Test, 98765 43210');
+    const t = await bodyText(page);
+    assert(/restricted to eligible four-tyre vehicles/.test(t), 'the customer is told the rule');
+    assert(!/Vehicle: Tempo Traveller/.test(t), 'Tempo Traveller must not be kept as the vehicle');
   });
 
   await test('describe in your own words: details are picked out, only the missing ones are asked', async () => {
