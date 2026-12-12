@@ -56,7 +56,7 @@ automatic clean-up of old tap records, mobile-number format check.
 | # | Improvement | Needs from you | Effort |
 |---|---|---|---|
 | 1 | **Free bot check (Cloudflare Turnstile or Google reCAPTCHA)** on the enquiry forms; the Apps Script verifies the token. Blocks most automated spam. | A free Turnstile/reCAPTCHA site key and secret from your own account. Never paste the secret in chat. | Medium |
-| 2 | **Alert on each new enquiry** (an email from Apps Script to your Gmail; free allowance is about 100 mails a day). You see spam fast and can reply to real leads quickly. | Approval to send mail from your account | Small |
+| 2 | **Alert on each new enquiry.** Already built: set `NOTIFY_EMAIL` at the top of the Apps Script (free allowance is about 100 mails a day). The mail contains the customer's name and details, so use only a mailbox you control. You see spam fast and can reply to real leads quickly. | Your decision and an email address | None (a one-line setting) |
 | 3 | **Block links and obvious spam words in free text**; allow at most 3 enquiries per mobile number per day | None | Small |
 | 4 | **Minimum fill time** (reject forms submitted in under about 3 seconds). Cheap, catches simple bots only. | None | Small |
 | 5 | **Mark spam as Cancelled** in the sheet every day; the "Enquiries not cancelled" figure then stays meaningful | Your routine | None |
