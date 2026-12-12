@@ -1,6 +1,6 @@
 # Launch checklist: PR #17 and PR #18
 
-Status date: 12 December 2026. Nothing is merged or deployed. Merging into `main` is expected to
+Status date: 12 December 2026 (updated after the Reviews card fix, full mobile sweep, link audit and documentation review). Nothing is merged or deployed. Merging into `main` is expected to
 publish the site through Netlify, so every step marked **OWNER** needs your approval.
 
 **Status words**
@@ -37,18 +37,20 @@ Commands used for the evidence are at the end (section F).
 | Ramban and Banihal: one page each (`-service`); #16 duplicates cannot be built or served | PASS | merged-#16 simulation: build stopped, tests failed; Netlify 301s present |
 | Privacy page: date 12 December 2026, no invented retention promise, Google Fonts and Maps disclosed | PASS | `privacy.html`; both modes (with and without GA4 and endpoint) built and read |
 | Google Reviews button destination | PASS | the short link redirects to the Google Maps listing of Patnitop Travels Hub (not the review form) |
-| Google Reviews box styling (dashed "placeholder" border around real text) | FAIL | cosmetic; fix ready as a patch, not applied (section 5) |
+| Google Reviews box styling | PASS (PR #18 branch, commit `1bd738e`) | dashed placeholder box replaced by the normal solid-border card; build output identical to committed `index.html`; all tests pass; GitHub shows exactly `build.py` +6 -3 and `index.html` +6 -3. Not part of PR #17 (on #17 the Reviews section is still the old placeholder, as before). |
 | Sitemap address is the Netlify address | FAIL until a custom domain exists | expected today; change procedure tested, see `docs/CUSTOM_DOMAIN.md` |
 
 ## 3. Mobile and forms
 | Item | Status | Evidence |
 |---|---|---|
-| No sideways scrolling at 320, 360, 375, 390, 414, 430px | PASS | Chromium emulation measurement |
+| No sideways scrolling at 320, 360, 375, 390, 414, 430px | PASS | Chromium emulation, **all 40 pages x 6 widths = 240 checks, 0 problems** (no element past the right edge, header gap at least 10px, phone button at least 44px tall, bottom-bar buttons at least 78px, menu icon on screen) |
 | Header logo / name / phone button / menu icon spacing at 390px | PASS (after fix) | was touching (0px gap, header 106-126px tall); now 10px gap, 72px tall, 44px tap height, all six widths |
 | Tap targets 44px and sticky bar hides nothing | PASS | `lead_forms.test.js` at 360px |
 | Book Now in the mobile bar jumps to the page's own form | PASS | `lead_system.test.py`; measured `#enquiry` |
 | Forms never claim "booked" or "submitted" when nothing was saved | PASS | `lead_forms.test.js`; wording checked |
 | Chat assistant flow | PASS | `agent.test.js` |
+| Every Call, WhatsApp, email and Book Now link | PASS | static audit of all 40 pages: 228 `tel:` links all `+919103331334`; 118 WhatsApp links all `wa.me/919103331334` with a prefilled message; 79 `mailto:` all `patnitoptravelshub@gmail.com`; Book Now: 26 go to the page's own `#enquiry`, 12 go to `contact.html#booking-form`; every anchor exists. Numbers in `js/` and `build.py` are all 9103331334 |
+| Tapping the links on a real phone (dialer and WhatsApp open correctly) | NOT TESTED | needs you; steps in `docs/PHONE_PREVIEW_TEST.md` |
 | Real phone (Android and iPhone) | NOT TESTED | needs you; steps in `docs/PHONE_PREVIEW_TEST.md` |
 | Netlify preview page content opened | NOT TESTED | workspace network policy blocks it; GitHub shows only "success" for PR #17 |
 | Screenshots | PASS (local) | taken from a local server copy, not from the Netlify preview |
@@ -62,18 +64,17 @@ Commands used for the evidence are at the end (section F).
 | No fake GA4 ID or Apps Script URL anywhere | PASS | config; test values were used only in scratch builds and reverted |
 | Apps Script behaviour (mock): honeypot, repeat guards, caps, size limit, lockout, retention | PASS | `lead-receiver.test.js` 24 tests |
 | Apps Script on a real Google Sheet | NOT TESTED | needs your Google account and the `/exec` URL |
-| Spam protection is strong enough to stop a determined attacker | FAIL (known limit) | no IP visibility in Apps Script; see `docs/SECURITY_REVIEW.md` for ranked improvements |
+| Spam protection is strong enough to stop a determined attacker | FAIL (known limit) | no IP visibility in Apps Script; ranked improvements in `docs/SECURITY_REVIEW.md`; step-by-step free plan in `docs/BOT_PROTECTION_PLAN.md` (not built; Turnstile needs your own keys) |
+| Documentation review (phone numbers, emails, URLs, claims) | PASS | docs contain only 9103331334, `patnitoptravelshub@gmail.com`, the Netlify address, the planned domain `www.patnitoptravelshub.com` (in `SETUP.md`, marked as not live yet), placeholders for Google links, and no invented prices, ratings, reviews or counts. The retired alternate number appears nowhere in docs |
 | Dashboard key exposure | RISK, documented | key is in the query string of a request to Google, not in the site URL; see `docs/SECURITY_REVIEW.md` |
 | Customer data exposed publicly | PASS | dashboard reply is counts only: read from `buildStats_` in the Apps Script; not verified on a real sheet |
 | Consent banner if GA4 is switched on later | FAIL (not built) | decide before adding the GA4 ID |
 | Fixed retention period for enquiry details | NOT DECIDED (OWNER) | none is promised publicly |
 
-## 5. Open fixes that are ready but need your decision
-- **Reviews box (PR #18):** replace `<div class="review-placeholder">` with the site's normal solid-border
-  `<div class="card"><p>...</p></div>`. Same two files (`build.py`, `index.html`), 4 lines changed each.
-  The scratch test passed: build, all Python and JavaScript tests, and a 390px screenshot.
-  It is not pushed to #18 because #18 was approved as a small change. Say "apply the reviews box fix" and I will push it.
-- **Header spacing:** already fixed in PR #17 (commits `82a961e`, `80eb644`).
+## 5. Fixes applied since the first audit
+- **Reviews box (PR #18):** applied with your approval (commit `1bd738e`); PR #18 still changes only `build.py` and `index.html`.
+- **Header spacing (PR #17):** fixed (commits `82a961e`, `80eb644`).
+- **Documentation:** outdated deploy step and the spelling "Kudh" corrected in `docs/SETUP.md`; the enquiry-alert option in `docs/SECURITY_REVIEW.md` now says it already exists (`NOTIFY_EMAIL`).
 
 ## 6. Pull requests
 | Item | Status | Evidence |
@@ -86,12 +87,12 @@ Commands used for the evidence are at the end (section F).
 
 ## 7. What you need to do (OWNER)
 1. Test the #17 preview on your phone with `docs/PHONE_PREVIEW_TEST.md` and send the result.
-2. Decide: apply the reviews box fix to #18, yes or no.
+2. (Done) Reviews box fix applied to #18 with your approval.
 3. Approve merging #17 ("Create a merge commit"), when you are satisfied. This will probably publish the site.
 4. After that, approve retargeting #18 to `main` and merging it.
 5. Decide what happens to #16 (recommended: close after #17).
 6. When ready: your real GA4 Measurement ID, and the Apps Script `/exec` URL (steps in `docs/SETUP.md`). Never paste passwords or keys in chat.
-7. Decide whether you want a fixed retention period for enquiries, and whether to build the free bot check from `docs/SECURITY_REVIEW.md`.
+7. Decide whether you want a fixed retention period for enquiries, and whether I should build the free bot-protection layers in `docs/BOT_PROTECTION_PLAN.md` (Layer A needs nothing from you; Layer B needs your own free Cloudflare Turnstile keys, secret never in chat).
 8. When a custom domain is live: follow `docs/CUSTOM_DOMAIN.md`.
 9. After launch: submit the sitemap in Search Console and re-test on a phone.
 

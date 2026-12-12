@@ -28,7 +28,7 @@ python3 tests/check_live_urls.py                              # AFTER deploy: re
 
 ## 1. Deploy (Netlify)
 
-1. Review the branch `claude/complete-site-and-agent` on GitHub and merge it into `main` when you are happy.
+1. Review the open pull request on GitHub (current status and the approval order are in `docs/LAUNCH_CHECKLIST.md`) and merge it into `main` only when you are happy. Merging publishes the site.
 2. Netlify (already linked to this repository) publishes `main` automatically. Nothing else to configure; `netlify.toml` publishes the repository root.
 3. After deploy, open the live site and test: tap Call, tap WhatsApp, open the chat (round button, bottom right), and open `/privacy.html` and `/sitemap.xml`.
 
@@ -46,7 +46,7 @@ Do not switch `site_url` before the domain works, or Google is told to index add
 
 Step-by-step phone instructions are in **`docs/GOOGLE_BUSINESS_PROFILE.md`**. Summary:
 
-* Search Console: the site already carries your verification meta tag and file. Submit `<site_url>/sitemap.xml`, then use *URL inspection → Request indexing* on the home page and on each route page (Katra, Jammu, Udhampur, Chenani, Kudh).
+* Search Console: the site already carries your verification meta tag and file. Submit `<site_url>/sitemap.xml`, then use *URL inspection → Request indexing* on the home page and on each route page (Katra, Jammu, Udhampur, Chenani, Kud).
 * **Google Business Profile** matters more than anything on the website for "taxi near me" and map results. Create or claim the profile for Patnitop Travels Hub, use the exact same name, phone (9103331334) and website, pick the category *Taxi service*, add real photos of your own vehicles, and ask real customers for reviews. The website cannot do this for you, and it never shows reviews that do not exist.
 
 ## 4. Lead sheet: store enquiries and track status (free)
