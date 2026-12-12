@@ -25,7 +25,7 @@ Nothing here publishes anything: a preview is a private test copy.
 7. Open "Jammu to Patnitop taxi". Tap "Book Now" in the bottom bar: the page jumps to the form on the same page.
 8. Open "Nathatop & Sanasar". In "Vehicle Preference" you should see Dzire, Ertiga, Glanza,
    Innova / Toyota Crysta and "Not sure". **Tempo Traveller and Urbania must not be listed.**
-9. Fill the form with test details (name "Test", mobile `9876543210`, a future date) and submit.
+9. Fill the form with test details (name "Test", any made-up 10-digit mobile number, a future date) and submit.
    Expected: a message saying your details are ready and to call or send on WhatsApp, and that
    **this is an enquiry, not a confirmed booking**. It must **not** say "booked" or "submitted successfully".
 10. The keyboard should not zoom the page when you tap a field.
