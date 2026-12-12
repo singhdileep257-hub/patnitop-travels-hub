@@ -201,6 +201,23 @@ nav.main-nav a:hover, nav.main-nav a.active { color: var(--saffron); }
   .header-call span.call-label { display: none; }
 }
 
+/* Small phones: keep the logo, name, phone button and menu icon from touching or squeezing each other. */
+@media (max-width: 480px) {
+  .site-header .container { gap: 10px; }
+  .brand { gap: 8px; min-width: 0; }
+  .brand .mark { width: 34px; height: 34px; flex: none; font-size: 1.05rem; }
+  .brand-text strong { font-size: 1rem; }
+  .brand-text span { display: none; }
+  .header-call { padding: 7px 10px; font-size: 0.9rem; gap: 6px; }
+  .site-header .container > div { gap: 8px !important; flex: none; }
+}
+
+@media (max-width: 350px) {
+  .brand .mark { display: none; }
+  .brand-text strong { font-size: 0.95rem; }
+  .header-call { padding: 6px 8px; font-size: 0.85rem; }
+}
+
 /* Full desktop nav only where all 9 links fit on one row: header gets a little more
    width than the 1180px page grid, and the link gap tightens slightly. */
 @media (min-width: 1321px) {
