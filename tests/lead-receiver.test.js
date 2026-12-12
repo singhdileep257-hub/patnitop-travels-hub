@@ -329,7 +329,7 @@ test('layer A / daily cap also protects the product enquiry sheet and never touc
 test('layer A / links: http, https, www and bare domains are refused in every typed field', () => {
   const bad = [
     'visit http://spam.example now', 'see https://spam.example/x', 'go to www.spam.example', 'WWW.SPAM.EXAMPLE',
-    'earn money at cheap-loans.xyz', 'click bit.ly/abc123', 'join t.me/channel', 'wa.me/911234567890', 'order at shop.com/offer'
+    'earn money at cheap-loans.xyz', 'click bit.ly/abc123', 'join t.me/channel', 'wa.me/911234567890', 'order at shop.com/offer', 'visit earn.in/win', 'win at spam.com'
   ];
   bad.forEach((text, i) => {
     for (const field of ['notes', 'name', 'pickup', 'drop']) {
@@ -349,7 +349,8 @@ test('layer A / links: ordinary customer text, places, times and emails are NOT 
     'Pickup: Jammu Airport (IXJ), drop Patnitop, return on 2nd Jan',
     "Mr. Sharma's family of 4, Dzire preferred",
     'my email is asha.k@gmail.com if you cannot reach me',
-    'Hotel near Nathatop & Sanasar, budget friendly', 'Room 3.5 km from Kud'
+    'Hotel near Nathatop & Sanasar, budget friendly', 'Room 3.5 km from Kud',
+    'Pickup Katra.In the morning', 'Drop Jammu.Me tomorrow', 'Sharma.Online booking please', 'Hotel Raj.Need car at 5.30am', 'Please call.Thanks'
   ];
   okTexts.forEach((t, i) => {
     const { post, sheets } = makeEnv();

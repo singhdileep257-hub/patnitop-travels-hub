@@ -193,9 +193,13 @@ function handleLead_(d) {
 /** True if the text contains a web link: http(s)://, www., or a bare domain such as example.com/xyz. */
 function containsLink_(value) {
   if (value === undefined || value === null) return false;
-  var t = String(value).toLowerCase().replace(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g, ' '); // ignore email addresses
+  var raw = String(value).replace(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g, ' '); // ignore email addresses
+  var t = raw.toLowerCase();
   if (/(https?:\/\/|www\.|ftp:\/\/|\bt\.me\/|\bwa\.me\/|\bbit\.ly\/)/.test(t)) return true;
-  return /\b[a-z0-9][a-z0-9\-]*\.(com|in|net|org|info|biz|xyz|top|site|online|shop|live|link|click|ru|cn|co|io|me|ly)(\/|\b)/.test(t);
+  // Short words that are also common endings ("Katra.In the morning", "Jammu.Me") count as a link only with a slash after them.
+  if (/\b[a-z0-9][a-z0-9\-]*\.(in|me)\//.test(t)) return true;
+  // Other bare domains count only when the ending is typed in small letters ("Hotel.Online" with a capital is a sentence typo, not a link).
+  return /\b[A-Za-z0-9][A-Za-z0-9\-]*\.(com|net|org|info|biz|xyz|top|site|online|shop|live|link|click|ru|cn|co|io|ly)(\/|\b)/.test(raw);
 }
 
 /** How many rows for this mobile number were stored in the last 24 hours (rolling). */
