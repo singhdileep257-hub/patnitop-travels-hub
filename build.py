@@ -9,6 +9,7 @@ page instantly after editing shared header/footer/schema in one place.
 import os
 import re
 import json
+import html as _html
 import datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -174,9 +175,18 @@ INSTAGRAM_URL = "https://www.instagram.com/patnitoptravelshub/"   # official bus
 SERVICE_TOWNS = ["Jammu", "Katra", "Udhampur", "Chenani", "Ramban", "Banihal", "Bhaderwah", "Srinagar"]
 SERVICE_PLACES = ["Patnitop", "Kud", "Nathatop", "Sanasar", "Gulmarg", "Pahalgam", "Sonamarg"]
 
+def _ld_text(t):
+    """Plain text for JSON-LD: JSON-LD is not HTML, so '&amp;' would show up literally as '&amp;'."""
+    return _html.unescape(re.sub(r"<[^>]+>", "", str(t))).strip()
+
 def _ld(obj):
     """Serialise one JSON-LD block. Built from real objects, never hand-written JSON."""
-    return '<script type="application/ld+json">\n' + json.dumps(obj, indent=2, ensure_ascii=False) + '\n</script>'
+    def clean(o):
+        if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
+        if isinstance(o, list): return [clean(v) for v in o]
+        if isinstance(o, str) and "&" in o and not o.startswith("http"): return _html.unescape(o)
+        return o
+    return '<script type="application/ld+json">\n' + json.dumps(clean(obj), indent=2, ensure_ascii=False) + '\n</script>'
 
 def _area_objects(names=None):
     names = names or (SERVICE_TOWNS + SERVICE_PLACES)
@@ -229,7 +239,7 @@ def breadcrumb_schema(items):
     entries = []
     for i, (name, path) in enumerate(items, start=1):
         url = f"{SITE_URL}/" if path == "index.html" else f"{SITE_URL}/{path}"
-        entries.append(f'{{"@type":"ListItem","position":{i},"name":"{name}","item":"{url}"}}')
+        entries.append(json.dumps({"@type": "ListItem", "position": i, "name": _ld_text(name), "item": url}, ensure_ascii=False, separators=(",", ":")))
     return '''<script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[''' + ",".join(entries) + ''']}
 </script>'''
@@ -278,9 +288,9 @@ def taxi_service_schema():
 def faq_schema(qas):
     entries = []
     for q, a in qas:
-        entries.append(
-            '{"@type":"Question","name":"' + q.replace('"', "'") + '","acceptedAnswer":{"@type":"Answer","text":"' + a.replace('"', "'") + '"}}'
-        )
+        entries.append(json.dumps(
+            {"@type": "Question", "name": _ld_text(q), "acceptedAnswer": {"@type": "Answer", "text": _ld_text(a)}},
+            ensure_ascii=False, separators=(",", ":")))
     return '''<script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[''' + ",".join(entries) + ''']}
 </script>'''
@@ -439,7 +449,18 @@ def page(title, description, path, active_nav, body_html, breadcrumb_items=None,
     html += footer("#enquiry" if 'id="enquiry"' in body_html else "contact.html#booking-form")
     return html
 
+# Retired duplicate URLs. The detailed pages are ramban-taxi-service.html and
+# banihal-taxi-service.html. If another branch (for example the older SEO PR #16)
+# brings back ramban-taxi.html or banihal-taxi.html, the build stops instead of
+# publishing two competing pages for the same search. Netlify also redirects them.
+DUPLICATE_PAGES = {
+    "ramban-taxi.html": "ramban-taxi-service.html",
+    "banihal-taxi.html": "banihal-taxi-service.html",
+}
+
 def write(path, content):
+    if path in DUPLICATE_PAGES:
+        raise SystemExit(f"Refusing to build {path}: it duplicates {DUPLICATE_PAGES[path]}. Keep one page per search.")
     with open(os.path.join(ROOT, path), "w", encoding="utf-8") as f:
         f.write(content)
     print("wrote", path)
@@ -2285,7 +2306,7 @@ def build_privacy():
         "This website does not currently run third-party analytics or advertising trackers."
     )
     retention_line = (
-        "Call, WhatsApp and email button-tap records in the spreadsheet contain no name or number and are deleted after about 90 days. "
+        "Call, WhatsApp and email button-tap records in the spreadsheet contain no name or number. "
         "Enquiry details in the spreadsheet are kept only as long as we need them for that enquiry and trip."
         if LEAD_ENDPOINT else
         "Details you send us by WhatsApp, phone or email stay in those apps and in our own records for that enquiry."
@@ -2313,6 +2334,8 @@ def build_privacy():
     <p>We keep your details only as long as we need them to reply to you, arrange the trip and keep a record of it, and we delete them when you ask. {retention_line}</p>
     <h2>Analytics</h2>
     <p>{analytics_line}</p>
+    <h2>Google Fonts and Google Maps</h2>
+    <p>Our pages load fonts from Google Fonts, and the Contact page shows an embedded Google Map. When these load, Google may receive your IP address and browser details, under Google&rsquo;s own privacy policy.</p>
     <h2>Your choices</h2>
     <p>You can ask us to correct or delete the details from your enquiry by calling or emailing us at the contact details above.</p>
   </div>

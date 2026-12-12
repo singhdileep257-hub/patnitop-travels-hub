@@ -239,6 +239,25 @@ for fn, (place, enquiry_only) in KASHMIR.items():
     if not ar: fail(f"{tag}: missing from js/agent-data.js")
     elif ar.get("quoteEndpoints"): fail(f"{tag}: assistant must not be able to quote a fare here")
 
+# JSON-LD is not HTML: an entity such as &amp; would be read literally by Google.
+for _n, (_p, _raw) in parsed.items():
+    for _blk in re.findall(r'<script type="application/ld\+json">(.*?)</script>', _raw, re.S):
+        _e = re.findall(r"&(?:amp|rsquo|nbsp|quot|lt|gt|#\d+);", _blk)
+        if _e: fail(f"{_n}: JSON-LD contains HTML entities {sorted(set(_e))}; use plain text")
+
+# One page per search: the detailed Ramban/Banihal pages are canonical. A second page for the
+# same search (the older ramban-taxi.html / banihal-taxi.html from PR #16) must not exist,
+# be in the sitemap, or be linked.
+for dup, keep in (("ramban-taxi.html", "ramban-taxi-service.html"), ("banihal-taxi.html", "banihal-taxi-service.html")):
+    if os.path.exists(os.path.join(ROOT, dup)): fail(f"duplicate page {dup} exists: keep only {keep}")
+    if f"{SITE}/{dup}" in sm: fail(f"sitemap.xml lists duplicate page {dup}")
+    if not os.path.exists(os.path.join(ROOT, keep)): fail(f"{keep} is missing")
+    for _n, (_p, _raw) in parsed.items():
+        if f'href="{dup}"' in _raw: fail(f"{_n}: links to duplicate page {dup}")
+toml = open(os.path.join(ROOT, "netlify.toml"), encoding="utf-8").read()
+for dup in ("/ramban-taxi.html", "/banihal-taxi.html"):
+    if f'from = "{dup}"' not in toml: fail(f"netlify.toml: redirect for retired {dup} missing")
+
 print(f"checked {len(parsed)} pages, {len(locs)} sitemap URLs, {len(data['rates'])} verified rates")
 if failures:
     print("\nFAILED:"); [print(" -", f) for f in failures]; sys.exit(1)
