@@ -756,6 +756,7 @@ def build_home():
     </div>
     <div class="btn-row">
       <a href="https://maps.app.goo.gl/1qgTd54KX2YBqnc27" class="btn btn-primary" target="_blank" rel="noopener">⭐ View Google Reviews</a>
+      <a href="https://g.page/r/CdPfmXA5e4CUEBE/review" class="btn btn-pine" target="_blank" rel="noopener">✍️ Write a Google Review</a>
     </div>
   </div>
 </section>
