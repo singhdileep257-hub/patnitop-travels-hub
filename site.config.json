@@ -1,9 +1,10 @@
 {
-  "_readme": "Edit these values, then run: python3 build.py  (and commit the regenerated files). Leave a value empty to keep that feature switched off. gbp_maps_url / gbp_review_url: paste the real links from your Google Business Profile once it is verified (see docs/GOOGLE_BUSINESS_PROFILE.md).",
+  "_readme": "Edit these values, then run: python3 build.py  (and commit the regenerated files). Leave a value empty to keep that feature switched off. gbp_maps_url / gbp_review_url: paste the real links from your Google Business Profile once it is verified (see docs/GOOGLE_BUSINESS_PROFILE.md). reviews_endpoint: the Apps Script web app address that serves your real Google reviews (see docs/GOOGLE_REVIEWS_API_PLAN.md); empty keeps the simple link card.",
   "site_url": "https://patnitoptravelshub.netlify.app",
   "ga4_measurement_id": "",
   "lead_endpoint": "",
   "indexable_products_page": false,
   "gbp_maps_url": "",
-  "gbp_review_url": ""
+  "gbp_review_url": "",
+  "reviews_endpoint": ""
 }

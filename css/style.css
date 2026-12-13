@@ -340,6 +340,20 @@ input:focus, select:focus, textarea:focus {
   background: var(--white);
 }
 
+/* ---------- Google reviews (shown only when the reviews feed is connected) ---------- */
+.rv-list { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 16px; }
+@media (min-width: 760px) { .rv-list { grid-template-columns: 1fr 1fr; } }
+.rv-card { display: flex; flex-direction: column; gap: 8px; }
+.rv-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.rv-stars { color: #b7791f; font-size: 1.15rem; letter-spacing: 2px; }
+.rv-date { color: var(--slate); font-size: .9rem; }
+.rv-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.rv-name { margin: 0; font-weight: 600; }
+.rv-reply { border-left: 3px solid var(--line); padding-left: 12px; color: var(--slate); font-size: .95rem; }
+.rv-reply p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.rv-summary { font-weight: 600; margin: 0 0 4px; }
+.rv-note { color: var(--slate); font-size: .85rem; margin-top: 12px; }
+
 /* ---------- Footer ---------- */
 footer.site-footer {
   background: var(--pine-dark);

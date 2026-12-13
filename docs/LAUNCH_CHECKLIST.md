@@ -38,6 +38,7 @@ Commands used for the evidence are at the end (section F).
 | Privacy page: date 12 December 2026, no invented retention promise, Google Fonts and Maps disclosed | PASS | `privacy.html`; both modes (with and without GA4 and endpoint) built and read |
 | Google Reviews button destination | PASS | the short link redirects to the Google Maps listing of Patnitop Travels Hub (not the review form) |
 | Google Reviews box styling | PASS (PR #18 branch, commit `1bd738e`) | dashed placeholder box replaced by the normal solid-border card; build output identical to committed `index.html`; all tests pass; GitHub shows exactly `build.py` +6 -3 and `index.html` +6 -3. Not part of PR #17 (on #17 the Reviews section is still the old placeholder, as before). |
+| Real Google reviews shown automatically (names, stars, text, dates) | CODE READY, OFF, NOT TESTED WITH REAL GOOGLE | branch `claude/google-reviews-integration` (from #18 head, #18 untouched): feed script, page script, 10 tests with a fake Google. Needs owner steps: API access approval, Cloud project, Apps Script deploy (see `docs/GOOGLE_REVIEWS_API_PLAN.md`). API cost not confirmed |
 | Sitemap address is the Netlify address | FAIL until a custom domain exists | expected today; change procedure tested, see `docs/CUSTOM_DOMAIN.md` |
 
 ## 3. Mobile and forms

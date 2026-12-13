@@ -33,6 +33,7 @@ def _load_config():
     cfg["site_url"] = os.environ.get("SITE_URL", cfg.get("site_url", "")).rstrip("/")
     cfg["ga4_measurement_id"] = os.environ.get("GA4_MEASUREMENT_ID", cfg.get("ga4_measurement_id", "")).strip()
     cfg["lead_endpoint"] = os.environ.get("LEAD_ENDPOINT", cfg.get("lead_endpoint", "")).strip()
+    cfg["reviews_endpoint"] = os.environ.get("REVIEWS_ENDPOINT", cfg.get("reviews_endpoint", "")).strip()
     cfg["indexable_products_page"] = bool(cfg.get("indexable_products_page", False))
     for key in ("gbp_maps_url", "gbp_review_url"):
         cfg[key] = os.environ.get(key.upper(), cfg.get(key, "")).strip()
@@ -44,12 +45,15 @@ def _load_config():
         raise SystemExit("ga4_measurement_id must look like G-XXXXXXXXXX")
     if cfg["lead_endpoint"] and not cfg["lead_endpoint"].startswith("https://"):
         raise SystemExit("lead_endpoint must be an https:// URL")
+    if cfg["reviews_endpoint"] and not re.match(r"^https://script\.google\.com/macros/s/[A-Za-z0-9_\-]+/exec$", cfg["reviews_endpoint"]):
+        raise SystemExit("reviews_endpoint must be the Apps Script web app address: https://script.google.com/macros/s/.../exec")
     return cfg
 
 CONFIG = _load_config()
 SITE_URL = CONFIG["site_url"]
 GA4_ID = CONFIG["ga4_measurement_id"]
 LEAD_ENDPOINT = CONFIG["lead_endpoint"]
+REVIEWS_ENDPOINT = CONFIG["reviews_endpoint"]  # Apps Script address that serves real Google reviews (empty = link card only)
 GBP_MAPS_URL = CONFIG["gbp_maps_url"]      # your real Google Maps / Business Profile link (empty until it exists)
 GBP_REVIEW_URL = CONFIG["gbp_review_url"]  # your real "write a review" link (empty until it exists)
 PHONE = "9103331334"
@@ -605,6 +609,8 @@ GLOBAL_FAQS = [
 # ---------------------------------------------------------------
 
 def build_home():
+    reviews_attr = f' data-endpoint="{REVIEWS_ENDPOINT}"' if REVIEWS_ENDPOINT else ''
+    reviews_script = '<script src="js/reviews.js" defer></script>' if REVIEWS_ENDPOINT else ''
     body = f'''
 <section class="hero">
   <div class="container">
@@ -751,15 +757,19 @@ def build_home():
       <span class="eyebrow-plain">Customer reviews</span>
       <h2>Google Reviews</h2>
     </div>
-    <div class="card">
-      <p>Read what travellers have written about Patnitop Travels Hub on Google. If you have travelled with us, we would welcome your honest review.</p>
-    </div>
-    <div class="btn-row">
-      <a href="https://maps.app.goo.gl/1qgTd54KX2YBqnc27" class="btn btn-primary" target="_blank" rel="noopener">⭐ View Google Reviews</a>
+    <div id="ptv-reviews"{reviews_attr}>
+      <div class="rv-fallback">
+        <div class="card">
+          <p>Read what travellers have written about Patnitop Travels Hub on Google. If you have travelled with us, we would welcome your honest review.</p>
+        </div>
+        <div class="btn-row">
+          <a href="https://maps.app.goo.gl/1qgTd54KX2YBqnc27" class="btn btn-primary" target="_blank" rel="noopener">⭐ View Google Reviews</a>
+        </div>
+      </div>
     </div>
   </div>
 </section>
-
+{reviews_script}
 {faq_block(GLOBAL_FAQS)}
 
 <section class="section-pine">
@@ -2295,6 +2305,9 @@ write("contact.html", build_contact())
 PRIVACY_UPDATED = "12 December 2026"
 
 def build_privacy():
+    reviews_privacy = (
+        '\n    <h2>Google reviews</h2>\n    <p>The home page shows reviews that customers wrote on Google. They are copied from our Google Business Profile and loaded from a Google Apps Script address, so Google may receive your IP address and browser details when the page loads them.</p>'
+        if REVIEWS_ENDPOINT else '')
     storage_line = (
         "Enquiries you submit through the chat assistant or the forms may also be recorded in a private spreadsheet that only Patnitop Travels Hub can access, so that we can track and answer them."
         if LEAD_ENDPOINT else
@@ -2335,7 +2348,7 @@ def build_privacy():
     <h2>Analytics</h2>
     <p>{analytics_line}</p>
     <h2>Google Fonts and Google Maps</h2>
-    <p>Our pages load fonts from Google Fonts, and the Contact page shows an embedded Google Map. When these load, Google may receive your IP address and browser details, under Google&rsquo;s own privacy policy.</p>
+    <p>Our pages load fonts from Google Fonts, and the Contact page shows an embedded Google Map. When these load, Google may receive your IP address and browser details, under Google&rsquo;s own privacy policy.</p>{reviews_privacy}
     <h2>Your choices</h2>
     <p>You can ask us to correct or delete the details from your enquiry by calling or emailing us at the contact details above.</p>
   </div>
