@@ -22,7 +22,7 @@ function env(apiPages) {
   const sandbox = {
     console, Date, JSON, String, Number, Math, encodeURIComponent,
     SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => mkSheet(n) }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
     ScriptApp: { getOAuthToken: () => 'FAKE-TOKEN', getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create() {} }) }) }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
@@ -68,12 +68,16 @@ const R = (id, name, star, comment, t) => ({ reviewId: id, reviewer: { displayNa
     const text = e.sandbox.doGet().text;
     assert(!/FAKE-TOKEN|profilePhoto|p\.jpg|reviewId/.test(text), 'no token, photo or id leaks');
   });
-  await test('anonymous reviewers keep the name Google shows; "Translated by Google" keeps the original text; formulas cannot run', () => {
-    const e = env(api([R('a', '', 'FIVE', '(Translated by Google) Very good\n\n(Original)\nबहुत अच्छा', '2026-12-01T00:00:00Z'), R('b', 'Z', 'FIVE', '=HYPERLINK("http://x")', '2026-12-02T00:00:00Z')]));
+  await test('anonymous reviewers keep the name Google shows; text is kept EXACTLY (translation note, spaces, long text); formulas cannot run', () => {
+    const tr = '(Translated by Google) Very good\n\n(Original)\nबहुत अच्छा';
+    const long = 'Long review. '.repeat(300) + 'END';
+    const e = env(api([R('a', '', 'FIVE', tr, '2026-12-01T00:00:00Z'), R('b', 'Z', 'FIVE', '=HYPERLINK("http://x")', '2026-12-02T00:00:00Z'), R('c', 'Long Name '.repeat(12), 'FOUR', long, '2026-12-03T00:00:00Z')]));
     e.sandbox.syncReviews();
     const out = e.get();
-    assert.strictEqual(out.reviews.find(r => r.date === '2026-12-01').text, 'बहुत अच्छा');
+    assert.strictEqual(out.reviews.find(r => r.date === '2026-12-01').text, tr);
     assert.strictEqual(out.reviews.find(r => r.date === '2026-12-01').name, 'A Google user');
+    assert.strictEqual(out.reviews.find(r => r.date === '2026-12-03').text, long, 'long text not shortened');
+    assert.strictEqual(out.reviews.find(r => r.date === '2026-12-03').name, 'Long Name '.repeat(12), 'name not shortened');
     assert.strictEqual(e.sheets['Google Reviews'].format, '@', 'review cells are plain text, so formulas cannot run');
     assert(out.reviews.some(r => r.text === '=HYPERLINK("http://x")'), 'text kept as written');
   });
@@ -83,6 +87,26 @@ const R = (id, name, star, comment, t) => ({ reviewId: id, reviewer: { displayNa
     let fail = false; const e2 = good; e2.sandbox.UrlFetchApp.fetch = () => ({ getResponseCode: () => 403, getContentText: () => '{"error":"denied"}' });
     assert.throws(() => e2.sandbox.syncReviews(), /403/);
     assert.strictEqual(e2.get().reviews.length, 1);
+  });
+  await test('old data is hidden after 7 days and wiped after 25 days (Google 30-day rule); fresh data is shown', () => {
+    const e = env(api([R('a', 'A', 'FIVE', 'Nice', '2026-12-01T00:00:00Z')]));
+    e.sandbox.syncReviews();
+    const setAge = d => { const s = JSON.parse(e.props.SUMMARY); s.updated = new Date(Date.now() - d * 86400000).toISOString(); e.props.SUMMARY = JSON.stringify(s); delete e.sandbox.CacheService.getScriptCache().get; };
+    const fresh = () => { e.sandbox.CacheService.getScriptCache().remove('payload'); return e.get(); };
+    setAge(6); assert.strictEqual(fresh().reviews.length, 1);
+    setAge(8); let out = fresh(); assert.deepStrictEqual(out.reviews, []); assert.strictEqual(out.stale, true); assert.strictEqual(out.average, null);
+    assert(e.sheets['Google Reviews'].rows.length > 1, 'still stored at 8 days');
+    setAge(26); out = fresh(); assert.deepStrictEqual(out.reviews, []);
+    assert.strictEqual(e.sheets['Google Reviews'].rows.length, 0, 'stored copy wiped at 26 days');
+    assert(!('SUMMARY' in e.props) || e.props.SUMMARY === undefined || e.props.SUMMARY === null);
+  });
+  await test('a failed sync after 25+ days wipes the stored copy', () => {
+    const e = env(api([R('a', 'A', 'FIVE', 'Nice', '2026-12-01T00:00:00Z')]));
+    e.sandbox.syncReviews();
+    const s = JSON.parse(e.props.SUMMARY); s.updated = new Date(Date.now() - 30 * 86400000).toISOString(); e.props.SUMMARY = JSON.stringify(s);
+    e.sandbox.UrlFetchApp.fetch = () => ({ getResponseCode: () => 401, getContentText: () => '{}' });
+    assert.throws(() => e.sandbox.syncReviews(), /401/);
+    assert.strictEqual(e.sheets['Google Reviews'].rows.length, 0);
   });
   await test('empty profile returns ok with no reviews (site keeps its fallback)', () => {
     const e = env(api([]));
@@ -129,6 +153,20 @@ const R = (id, name, star, comment, t) => ({ reviewId: id, reviewer: { displayNa
     assert(/Google rating 4\.7 out of 5, from 12 Google reviews/.test(t));
     assert.strictEqual(await page.locator('#ptv-reviews .rv-fallback').isVisible(), false);
     assert.deepStrictEqual(page.errors, []); await ctx.close();
+  });
+  await test('browser: long review has Read more / Show less, full original text stays on the page, attribution + Google link shown', async () => {
+    const txt = 'Original words. '.repeat(40);
+    const { page, ctx } = await show(Object.assign({}, feed, { reviews: [{ name: 'Long R', stars: 5, text: txt, date: '2026-12-01' }, feed.reviews[1]] }));
+    assert.strictEqual((await page.locator('#ptv-reviews .rv-text').first().textContent()), txt, 'full text in the page');
+    assert.strictEqual(await page.locator('#ptv-reviews .rv-more').count(), 1, 'short review has no button');
+    const h0 = await page.locator('#ptv-reviews .rv-text').first().evaluate(e => e.getBoundingClientRect().height);
+    await page.click('#ptv-reviews .rv-more');
+    const h1 = await page.locator('#ptv-reviews .rv-text').first().evaluate(e => e.getBoundingClientRect().height);
+    assert(h1 > h0, 'expands'); assert.strictEqual(await page.textContent('#ptv-reviews .rv-more'), 'Show less');
+    assert(await page.locator('#ptv-reviews .rv-note a[href^="https://maps.app.goo.gl"]').isVisible());
+    assert(/Reviews from Google/.test(await page.textContent('#ptv-reviews .rv-note')));
+    const box = await page.locator('#ptv-reviews .rv-more').boundingBox(); assert(box.height >= 44);
+    await ctx.close();
   });
   await test('browser: no horizontal scroll at 320px with long review text', async () => {
     const long = Object.assign({}, feed, { reviews: [{ name: 'X', stars: 4, text: 'A'.repeat(300) + ' ' + 'verylongwordwithoutspaces'.repeat(8), date: '2026-12-01' }] });

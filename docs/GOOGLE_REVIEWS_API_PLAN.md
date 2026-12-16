@@ -4,7 +4,7 @@ Status: **the code is built and tested with a FAKE Google. It is switched OFF** 
 
 ## 1. What the visitor sees once it is on
 
-- Real reviewer name, star rating, original review text and review date, newest first (up to 12 with written text).
+- Real reviewer name, star rating, the review text exactly as Google sent it (never shortened, translated or cleaned by us; long ones get a display-only "Read more"), and review date, newest first (up to 12 with written text).
 - Your reply to a review, if you wrote one on Google.
 - A line "Google rating X out of 5, from N Google reviews" using the numbers Google itself reports.
 - New reviews appear automatically: the script refreshes hourly and the website reads it live (the answer is cached 10 minutes).
@@ -61,11 +61,32 @@ Never send Claude passwords, OTPs, recovery codes or tokens.
 - `build.py`: new `reviews_endpoint` setting in `site.config.json` (empty = off; must look like `https://script.google.com/macros/s/.../exec`, anything else stops the build). When set, the home page loads `js/reviews.js` and the privacy page gains a "Google reviews" paragraph.
 - `tests/google-reviews.test.js`: 10 tests (fake Google API, fake web address, real browser at 360px and 320px, failure cases, HTML-injection text, no review markup in structured data).
 
+## 5b. Google's API policy rules and how the code follows them
+
+Source: Business Profile APIs policies page, "Content storage" and related sections. I could not open the separate "Business Profile Additional Terms", which may say more about showing reviews on a website. **Owner: read them before applying and stop if they forbid it.**
+
+| Rule | How it is followed |
+|---|---|
+| Stored API content: no more than 30 days | The Sheet is rewritten every hour (reviews deleted on Google disappear). If syncing stops, the website gets **no reviews after 7 days** (link card returns) and the stored copy is **wiped after 25 days** (also after a failed sync). Tested |
+| Do not manipulate or aggregate content | Name, stars, text, date and reply are passed through unchanged. The average and total shown are the numbers Google reports, not ours |
+| Keep attribution | Visible note "Reviews from Google ..." plus a link to our Google listing |
+| Do not copy Google's look and feel | Our own cards and colours |
+| Respond to reviews only with owner authorisation | The code never writes or replies to reviews; it only reads |
+
 ## 6. Rules kept
 
 - No AggregateRating or Review structured data is added (copied third-party reviews do not qualify and the checks forbid it).
 - Nothing is edited, translated by us, filtered by rating or shortened (the page shows what Google returns; "Translated by Google" text is replaced by the original wording).
 - Reviews are shown with a note that they are copied from the Google Business Profile.
+
+## 6b. How to apply for API access (owner)
+
+1. Sign in to the Google account that owns the Business Profile. Open business.google.com and check the profile shows as verified and the website field is filled.
+2. Open console.cloud.google.com > project picker > New project (name e.g. "PTH reviews"). Do **not** add billing. Note the **Project number** (Dashboard > Project info).
+3. Open Google's Business Profile API prerequisites page and click the "Application for Basic API Access" link. Fill the form: business name Patnitop Travels Hub, website, the project number, the same email, and the use case: "Show our own genuine customer reviews on our own business website, read-only, refreshed hourly".
+4. Wait for Google's email. In Cloud Console > APIs & Services > Quotas, a limit of 0 means not yet approved, 300 per minute means approved.
+5. After approval follow section 4 above (enable APIs, consent screen, Apps Script).
+6. Never share passwords, OTPs or tokens with Claude; tell Claude only "approved" and the /exec address.
 
 ## 7. If approval is refused or Google asks to pay
 

@@ -348,6 +348,8 @@ input:focus, select:focus, textarea:focus {
 .rv-stars { color: #b7791f; font-size: 1.15rem; letter-spacing: 2px; }
 .rv-date { color: var(--slate); font-size: .9rem; }
 .rv-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.rv-clamp { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.rv-more { align-self: flex-start; min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--pine); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .rv-name { margin: 0; font-weight: 600; }
 .rv-reply { border-left: 3px solid var(--line); padding-left: 12px; color: var(--slate); font-size: .95rem; }
 .rv-reply p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-line; }

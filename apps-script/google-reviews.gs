@@ -15,6 +15,8 @@
 var REVIEWS_SHEET = 'Google Reviews';
 var MAX_REVIEWS_STORED = 200;      // newest reviews kept in the sheet
 var MAX_REVIEWS_SHOWN = 12;        // newest reviews with text returned to the website
+var HIDE_AFTER_DAYS = 7;           // if the last good sync is older than this, the website gets NO reviews (it shows its link card)
+var DELETE_AFTER_DAYS = 25;        // stored copies are wiped after this, inside Google's 30-day limit for API content
 var CACHE_SECONDS = 600;           // web address answers from cache for 10 minutes
 var STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 var COLUMNS = ['Review ID', 'Reviewer', 'Stars', 'Review text', 'Created', 'Updated', 'Owner reply'];
@@ -29,6 +31,17 @@ function installHourlyTrigger() {
 
 /** Fetches reviews from Google and stores them. Runs from the hourly trigger; you can also run it by hand. */
 function syncReviews() {
+  try { syncReviews_(); } catch (err) { purgeIfOld_(); throw err; }
+}
+
+/** After a failed sync: if the stored copy is too old, wipe it. */
+function purgeIfOld_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('SUMMARY');
+  var t = 0; try { t = raw ? new Date(JSON.parse(raw).updated).getTime() : 0; } catch (e) { t = 0; }
+  if (!t || (Date.now() - t) / 86400000 > DELETE_AFTER_DAYS) purgeStored_();
+}
+
+function syncReviews_() {
   var props = PropertiesService.getScriptProperties();
   var location = props.getProperty('LOCATION_NAME');            // like accounts/123/locations/456 (found automatically the first time)
   if (!location) { location = findLocation_(); props.setProperty('LOCATION_NAME', location); }
@@ -80,6 +93,10 @@ function buildPayload_() {
   var summary = {};
   try { summary = JSON.parse(PropertiesService.getScriptProperties().getProperty('SUMMARY') || '{}'); } catch (e) { summary = {}; }
   var sheet = getSheet_();
+  var updated = summary.updated ? new Date(summary.updated).getTime() : 0;
+  var ageDays = updated ? (Date.now() - updated) / 86400000 : Infinity;
+  if (ageDays > DELETE_AFTER_DAYS) purgeStored_();
+  if (ageDays > HIDE_AFTER_DAYS) return { ok: true, stale: true, updated: summary.updated || null, average: null, total: null, reviews: [] };
   var last = sheet.getLastRow();
   var values = last > 1 ? sheet.getRange(2, 1, last - 1, COLUMNS.length).getValues() : [];
   var list = [];
@@ -88,11 +105,11 @@ function buildPayload_() {
     var text = String(v[3] || '');
     if (!text || !(stars >= 1 && stars <= 5)) return;          // only reviews that have written text
     list.push({
-      name: String(v[1] || 'A Google user').slice(0, 80),
+      name: String(v[1] || 'A Google user'),
       stars: stars,
-      text: text.slice(0, 1500),
+      text: text,
       date: dateOnly_(v[4]),
-      reply: String(v[6] || '').slice(0, 800)
+      reply: String(v[6] || '')
     });
   });
   list.sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
@@ -102,6 +119,14 @@ function buildPayload_() {
 }
 
 /* ---------- helpers ---------- */
+
+/** Wipes stored review copies (used when syncing has stopped for a long time). */
+function purgeStored_() {
+  var sheet = getSheet_();
+  sheet.clear();
+  PropertiesService.getScriptProperties().deleteProperty('SUMMARY');
+  CacheService.getScriptCache().remove('payload');
+}
 
 function findLocation_() {
   var accounts = apiGet_('https://mybusinessaccountmanagement.googleapis.com/v1/accounts').accounts || [];
@@ -128,12 +153,8 @@ function getSheet_() {
 }
 
 function cleanText_(v) {
-  if (v === undefined || v === null) return '';
-  var t = String(v).replace(/\(Translated by Google\)[\s\S]*?\(Original\)/i, '').replace(/\r/g, '').trim();
-  // Google sometimes sends "(Translated by Google) ... (Original) ...": keep the original wording.
-  var orig = String(v).split(/\(Original\)/i);
-  if (/\(Translated by Google\)/i.test(String(v)) && orig.length > 1) t = orig[orig.length - 1].replace(/\r/g, '').trim();
-  return t;
+  // Exactly as Google sent it: no trimming of words, no translation clean-up, no shortening.
+  return v === undefined || v === null ? '' : String(v);
 }
 
 function dateOnly_(v) {

@@ -46,7 +46,21 @@
         var when = niceDate(r.date);
         if (when) head.appendChild(el('span', 'rv-date', when));
         card.appendChild(head);
-        card.appendChild(el('p', 'rv-text', r.text));
+        var text = el('p', 'rv-text', r.text);
+        card.appendChild(text);
+        if (r.text.length > 280) {   // display only: the full original text stays on the page
+          text.className += ' rv-clamp';
+          var more = el('button', 'rv-more', 'Read more');
+          more.type = 'button';
+          more.setAttribute('aria-expanded', 'false');
+          more.addEventListener('click', function () {
+            var open = text.className.indexOf('rv-clamp') === -1;
+            text.className = open ? 'rv-text rv-clamp' : 'rv-text';
+            more.textContent = open ? 'Read more' : 'Show less';
+            more.setAttribute('aria-expanded', open ? 'false' : 'true');
+          });
+          card.appendChild(more);
+        }
         card.appendChild(el('p', 'rv-name', r.name));
         if (typeof r.reply === 'string' && r.reply) {
           var reply = el('div', 'rv-reply');
@@ -64,7 +78,11 @@
       if (fallback) fallback.hidden = true;
       if (summary) box.insertBefore(summary, box.firstChild);
       box.insertBefore(list, fallback || null);
-      box.appendChild(el('p', 'rv-note', 'These reviews are copied automatically from our Google Business Profile, with the name, stars, text and date exactly as Google shows them.'));
+      var note = el('p', 'rv-note', 'Reviews from Google, copied automatically from our Google Business Profile with the reviewer name, stars, text and date as Google provides them. ');
+      var more2 = el('a', '', 'Read all our reviews on Google');
+      more2.href = 'https://maps.app.goo.gl/1qgTd54KX2YBqnc27'; more2.target = '_blank'; more2.rel = 'noopener';
+      note.appendChild(more2);
+      box.appendChild(note);
       box.setAttribute('data-loaded', 'true');
     })
     .catch(function () { /* keep the fallback card */ });
