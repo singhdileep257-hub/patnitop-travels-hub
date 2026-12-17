@@ -59,7 +59,7 @@ Never send Claude passwords, OTPs, recovery codes or tokens.
 - `apps-script/google-reviews.gs` and `apps-script/appsscript.google-reviews.json`
 - `js/reviews.js`, styles in `css/style.css`
 - `build.py`: new `reviews_endpoint` setting in `site.config.json` (empty = off; must look like `https://script.google.com/macros/s/.../exec`, anything else stops the build). When set, the home page loads `js/reviews.js` and the privacy page gains a "Google reviews" paragraph.
-- `tests/google-reviews.test.js`: 10 tests (fake Google API, fake web address, real browser at 360px and 320px, failure cases, HTML-injection text, no review markup in structured data).
+- `tests/google-reviews.test.js`: 38 tests (fake clock for the 7-day and 25-day boundaries; failure cases: HTTP 401/403/404/429/500/503, network error, garbage reply, stopped trigger, damaged timestamp; exact text, name and reply; Read more at 280/281 characters) (fake Google API, fake web address, real browser at 360px and 320px, failure cases, HTML-injection text, no review markup in structured data).
 
 ## 5b. Google's API policy rules and how the code follows them
 
@@ -67,7 +67,7 @@ Source: Business Profile APIs policies page, "Content storage" and related secti
 
 | Rule | How it is followed |
 |---|---|
-| Stored API content: no more than 30 days | The Sheet is rewritten every hour (reviews deleted on Google disappear). If syncing stops, the website gets **no reviews after 7 days** (link card returns) and the stored copy is **wiped after 25 days** (also after a failed sync). Tested |
+| Stored API content: no more than 30 days | The Sheet is rewritten every hour (reviews deleted on Google disappear). If syncing stops, the website gets **no reviews after 7 days** (link card returns; the 10-minute cache cannot keep them longer) and the stored copy is **wiped after 25 days** (on a failed sync, or on the next visit to the web address). A failed sync never restarts the clock. Boundary cases tested: 6d23h59m, exactly 7d, 7d+1s, 24d23h59m, exactly 25d, 25d+1s |
 | Do not manipulate or aggregate content | Name, stars, text, date and reply are passed through unchanged. The average and total shown are the numbers Google reports, not ours |
 | Keep attribution | Visible note "Reviews from Google ..." plus a link to our Google listing |
 | Do not copy Google's look and feel | Our own cards and colours |
@@ -91,3 +91,9 @@ Source: Business Profile APIs policies page, "Content storage" and related secti
 ## 7. If approval is refused or Google asks to pay
 
 Stay on the link card, or (owner decision) show a few reviews pasted by hand with each reviewer's permission. Paid widgets and billing are not allowed.
+
+## 8. Limits that remain (honest list)
+
+- If the hourly trigger is deleted AND nobody ever opens the web address, nothing runs, so the Sheet copy stays until someone runs a function or opens the address. The website itself still stops showing reviews after 7 days, because the page only shows what the web address returns.
+- A Google Sheet cell holds at most 50,000 characters; a Google review is far shorter, so exact storage is not affected in practice.
+- All of this is proven with a fake Google and a fake clock, not with the real API.

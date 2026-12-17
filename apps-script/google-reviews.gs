@@ -36,9 +36,7 @@ function syncReviews() {
 
 /** After a failed sync: if the stored copy is too old, wipe it. */
 function purgeIfOld_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('SUMMARY');
-  var t = 0; try { t = raw ? new Date(JSON.parse(raw).updated).getTime() : 0; } catch (e) { t = 0; }
-  if (!t || (Date.now() - t) / 86400000 > DELETE_AFTER_DAYS) purgeStored_();
+  if (ageDays_() > DELETE_AFTER_DAYS) purgeStored_();
 }
 
 function syncReviews_() {
@@ -82,19 +80,27 @@ function syncReviews_() {
 /** The web address the website calls. Public reviews only; read-only. */
 function doGet() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('payload');
+  // A cached copy is used only while the data is still inside the 7-day limit, so a cache entry can never keep reviews on the site past it.
+  var hit = ageDays_() <= HIDE_AFTER_DAYS ? cache.get('payload') : null;
   if (hit) return json_(hit);
   var out = JSON.stringify(buildPayload_());
   if (out.length < 90000) cache.put('payload', out, CACHE_SECONDS);
   return json_(out);
 }
 
+/** Days since the last successful sync (Infinity if there never was one). */
+function ageDays_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('SUMMARY');
+  var t = 0;
+  try { t = raw ? new Date(JSON.parse(raw).updated).getTime() : 0; } catch (e) { t = 0; }
+  return t ? (Date.now() - t) / 86400000 : Infinity;
+}
+
 function buildPayload_() {
   var summary = {};
   try { summary = JSON.parse(PropertiesService.getScriptProperties().getProperty('SUMMARY') || '{}'); } catch (e) { summary = {}; }
   var sheet = getSheet_();
-  var updated = summary.updated ? new Date(summary.updated).getTime() : 0;
-  var ageDays = updated ? (Date.now() - updated) / 86400000 : Infinity;
+  var ageDays = ageDays_();
   if (ageDays > DELETE_AFTER_DAYS) purgeStored_();
   if (ageDays > HIDE_AFTER_DAYS) return { ok: true, stale: true, updated: summary.updated || null, average: null, total: null, reviews: [] };
   var last = sheet.getLastRow();

@@ -14,13 +14,16 @@ let passed = 0; const failed = [];
 async function test(n, f) { try { await f(); passed++; console.log('  ok   ' + n); } catch (e) { failed.push(n); console.log('  FAIL ' + n + '\n       ' + e.message); } }
 
 // ---------- Apps Script with a fake Google ----------
+const DAY = 86400000;
 function env(apiPages) {
   const sheets = {}, props = {}, cache = {}, calls = [];
+  const clock = { t: Date.parse('2026-12-17T00:00:00Z') };           // fake time, moved by the tests
+  class FakeDate extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.t); } static now() { return clock.t; } }
   const mkSheet = name => (sheets[name] = sheets[name] || { rows: [], clear() { this.rows = []; }, getLastRow() { return this.rows.length; },
     getRange(r, c, nr, nc) { const s = this; return { setNumberFormat(f) { s.format = f; return this; }, setValues(v) { v.forEach((row, i) => { s.rows[r - 1 + i] = row.slice(); }); return this; }, setFontWeight() { return this; },
       getValues() { return s.rows.slice(r - 1, r - 1 + nr).map(x => x.slice(c - 1, c - 1 + nc)); } }; }, setFrozenRows() {} });
   const sandbox = {
-    console, Date, JSON, String, Number, Math, encodeURIComponent,
+    console, Date: FakeDate, JSON, String, Number, Math, encodeURIComponent,
     SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => mkSheet(n) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
@@ -34,7 +37,7 @@ function env(apiPages) {
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'apps-script/google-reviews.gs'), 'utf8'), sandbox);
-  return { sandbox, sheets, props, calls, get: () => JSON.parse(sandbox.doGet().text) };
+  return { sandbox, sheets, props, calls, clock, advance: ms => { clock.t += ms; }, get: () => JSON.parse(sandbox.doGet().text) };
 }
 const api = reviews => url => {
   if (url.includes('mybusinessaccountmanagement')) return { body: { accounts: [{ name: 'accounts/1' }] } };
@@ -88,25 +91,115 @@ const R = (id, name, star, comment, t) => ({ reviewId: id, reviewer: { displayNa
     assert.throws(() => e2.sandbox.syncReviews(), /403/);
     assert.strictEqual(e2.get().reviews.length, 1);
   });
-  await test('old data is hidden after 7 days and wiped after 25 days (Google 30-day rule); fresh data is shown', () => {
-    const e = env(api([R('a', 'A', 'FIVE', 'Nice', '2026-12-01T00:00:00Z')]));
-    e.sandbox.syncReviews();
-    const setAge = d => { const s = JSON.parse(e.props.SUMMARY); s.updated = new Date(Date.now() - d * 86400000).toISOString(); e.props.SUMMARY = JSON.stringify(s); delete e.sandbox.CacheService.getScriptCache().get; };
-    const fresh = () => { e.sandbox.CacheService.getScriptCache().remove('payload'); return e.get(); };
-    setAge(6); assert.strictEqual(fresh().reviews.length, 1);
-    setAge(8); let out = fresh(); assert.deepStrictEqual(out.reviews, []); assert.strictEqual(out.stale, true); assert.strictEqual(out.average, null);
-    assert(e.sheets['Google Reviews'].rows.length > 1, 'still stored at 8 days');
-    setAge(26); out = fresh(); assert.deepStrictEqual(out.reviews, []);
-    assert.strictEqual(e.sheets['Google Reviews'].rows.length, 0, 'stored copy wiped at 26 days');
-    assert(!('SUMMARY' in e.props) || e.props.SUMMARY === undefined || e.props.SUMMARY === null);
+  // ===== Rule 1: exact text, name and owner reply (no truncation, no modification) =====
+  await test('RULE 1 exact: text, name and owner reply are served AND stored byte-for-byte (spaces, newlines, emoji, RTL, translation note, very long)', () => {
+    const odd = '  leading and trailing spaces  \n\nline two\t(tab)  double  spaces \u{1F697}\u{1F3D4}\uFE0F \u05E9\u05DC\u05D5\u05DD (Translated by Google) x (Original) y ';
+    const longText = 'L'.repeat(5000), longReply = 'R'.repeat(3000), longName = 'N'.repeat(200);
+    const items = [
+      Object.assign(R('a', '  Asha  K \u{1F60A} ', 'FIVE', odd, '2026-12-01T10:00:00Z'), { reviewReply: { comment: '  Thank you!\n\nSee you again \u{1F64F}  ' } }),
+      Object.assign(R('b', longName, 'FOUR', longText, '2026-12-02T10:00:00Z'), { reviewReply: { comment: longReply } })
+    ];
+    const e = env(api(items)); e.sandbox.syncReviews();
+    const out = e.get();
+    const a1 = out.reviews.find(r => r.date === '2026-12-01'), b1 = out.reviews.find(r => r.date === '2026-12-02');
+    assert.strictEqual(a1.text, odd); assert.strictEqual(a1.name, '  Asha  K \u{1F60A} '); assert.strictEqual(a1.reply, '  Thank you!\n\nSee you again \u{1F64F}  ');
+    assert.strictEqual(b1.text, longText, 'text over 1500 chars not cut'); assert.strictEqual(b1.reply, longReply, 'reply over 800 chars not cut'); assert.strictEqual(b1.name, longName, 'name over 80 chars not cut');
+    const rows = e.sheets['Google Reviews'].rows;   // stored copy is also unmodified
+    assert(rows.some(r => r[1] === '  Asha  K \u{1F60A} ' && r[3] === odd && r[6] === '  Thank you!\n\nSee you again \u{1F64F}  '));
+    assert(rows.some(r => r[3] === longText && r[6] === longReply && r[1] === longName));
   });
-  await test('a failed sync after 25+ days wipes the stored copy', () => {
-    const e = env(api([R('a', 'A', 'FIVE', 'Nice', '2026-12-01T00:00:00Z')]));
+  await test('RULE 1 exact: a reply-less review has an empty reply, nothing invented; missing name stays "A Google user"', () => {
+    const e = env(api([R('a', undefined, 'TWO', 'Slow pickup', '2026-12-01T00:00:00Z')])); e.sandbox.syncReviews();
+    const r = e.get().reviews[0];
+    assert.strictEqual(r.reply, ''); assert.strictEqual(r.name, 'A Google user'); assert.strictEqual(r.text, 'Slow pickup'); assert.strictEqual(r.stars, 2);
+  });
+  await test('RULE 1 failure: a re-sync that changes the wording on Google shows the new exact wording, never an old or edited copy', () => {
+    const e = env(api([R('a', 'A', 'FIVE', 'First version', '2026-12-01T00:00:00Z')])); e.sandbox.syncReviews();
+    e.sandbox.UrlFetchApp.fetch = url => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(url.includes('/reviews') ? { reviews: [R('a', 'A', 'FOUR', 'Edited by customer  ', '2026-12-01T00:00:00Z')], averageRating: 4, totalReviewCount: 1 } : { accounts: [], locations: [] }) });
     e.sandbox.syncReviews();
-    const s = JSON.parse(e.props.SUMMARY); s.updated = new Date(Date.now() - 30 * 86400000).toISOString(); e.props.SUMMARY = JSON.stringify(s);
-    e.sandbox.UrlFetchApp.fetch = () => ({ getResponseCode: () => 401, getContentText: () => '{}' });
-    assert.throws(() => e.sandbox.syncReviews(), /401/);
-    assert.strictEqual(e.sheets['Google Reviews'].rows.length, 0);
+    const out = e.get(); assert.strictEqual(out.reviews.length, 1); assert.strictEqual(out.reviews[0].text, 'Edited by customer  '); assert.strictEqual(out.reviews[0].stars, 4);
+  });
+
+  // ===== Rule 2: hide after 7 days (feed side) =====
+  const fresh = () => env(api([R('a', 'A', 'FIVE', 'Nice', '2026-12-01T00:00:00Z')]));
+  await test('RULE 2 boundary: shown at 6d23h59m and at exactly 7d; hidden from 7d + 1 second; stale flag set, no rating/count, still stored', () => {
+    const e = fresh(); e.sandbox.syncReviews();
+    e.advance(7 * DAY - 60000); assert.strictEqual(e.get().reviews.length, 1, '6d23h59m');
+    e.advance(60000);           assert.strictEqual(e.get().reviews.length, 1, 'exactly 7d');
+    e.advance(1000);
+    const out = e.get(); assert.deepStrictEqual(out.reviews, []); assert.strictEqual(out.stale, true); assert.strictEqual(out.average, null); assert.strictEqual(out.total, null);
+    assert(e.sheets['Google Reviews'].rows.length > 1, 'copy is kept (up to 25 days) so a recovered sync is not needed to explain it');
+  });
+  await test('RULE 2 failure: a cached copy cannot keep reviews on the site past 7 days (cache filled at 6d23h58m, asked again 3 minutes later)', () => {
+    const e = fresh(); e.sandbox.syncReviews();
+    e.advance(7 * DAY - 120000); assert.strictEqual(e.get().reviews.length, 1);
+    e.advance(180000); assert.deepStrictEqual(e.get().reviews, []);
+  });
+  await test('RULE 2 failure: a failed sync does NOT restart the 7-day clock', () => {
+    const e = fresh(); e.sandbox.syncReviews();
+    e.advance(5 * DAY); e.sandbox.UrlFetchApp.fetch = () => ({ getResponseCode: () => 500, getContentText: () => 'oops' });
+    assert.throws(() => e.sandbox.syncReviews(), /500/);
+    assert.strictEqual(e.get().reviews.length, 1, 'day 5 still shown');
+    e.advance(2 * DAY + 1000); assert.deepStrictEqual(e.get().reviews, [], 'day 7+ hidden although a sync was attempted on day 5');
+  });
+  await test('RULE 2 recovery: after hiding, a successful sync brings reviews back with the new data', () => {
+    const e = fresh(); e.sandbox.syncReviews();
+    e.advance(9 * DAY); assert.deepStrictEqual(e.get().reviews, []);
+    e.sandbox.syncReviews(); const out = e.get(); assert.strictEqual(out.reviews.length, 1); assert.notStrictEqual(out.stale, true);
+  });
+  await test('RULE 2 failure: no sync has ever run (no timestamp) -> nothing is served, no crash', () => {
+    const e = env(api([])); const out = e.get();
+    assert.deepStrictEqual(out.reviews, []); assert.strictEqual(out.ok, true);
+  });
+  await test('RULE 2 failure: damaged timestamp is treated as too old (nothing served)', () => {
+    const e = fresh(); e.sandbox.syncReviews(); e.props.SUMMARY = '{not json';
+    assert.deepStrictEqual(e.get().reviews, []);
+    e.props.SUMMARY = JSON.stringify({ updated: 'garbage' }); e.sandbox.CacheService.getScriptCache().remove('payload');
+    assert.deepStrictEqual(e.get().reviews, []);
+  });
+
+  // ===== Rule 3: wipe the stored copy after 25 days, even if sync fails =====
+  const failWith = (e, how) => { e.sandbox.UrlFetchApp.fetch = how === 'throw' ? () => { throw new Error('network down'); } : how === 'badjson' ? () => ({ getResponseCode: () => 200, getContentText: () => '<html>' }) : () => ({ getResponseCode: () => how, getContentText: () => '{}' }); };
+  await test('RULE 3 boundary (failed sync): kept at 24d23h59m and at exactly 25d, wiped from 25d + 1 second; summary deleted too', () => {
+    const e = fresh(); e.sandbox.syncReviews(); failWith(e, 403);
+    e.advance(25 * DAY - 60000); assert.throws(() => e.sandbox.syncReviews(), /403/); assert(e.sheets['Google Reviews'].rows.length > 1, '24d23h59m kept');
+    e.advance(60000);           assert.throws(() => e.sandbox.syncReviews(), /403/); assert(e.sheets['Google Reviews'].rows.length > 1, 'exactly 25d kept');
+    e.advance(1000);            assert.throws(() => e.sandbox.syncReviews(), /403/);
+    assert.strictEqual(e.sheets['Google Reviews'].rows.length, 0, 'wiped'); assert(!e.props.SUMMARY, 'summary removed');
+    assert.deepStrictEqual(e.get().reviews, []);
+  });
+  for (const how of [401, 403, 404, 429, 500, 503, 'throw', 'badjson']) {
+    await test('RULE 3 failure scenario: sync keeps failing (' + (how === 'throw' ? 'network error' : how === 'badjson' ? 'garbage reply' : 'HTTP ' + how) + ') -> copy wiped after 25 days', () => {
+      const e = fresh(); e.sandbox.syncReviews(); failWith(e, how);
+      e.advance(26 * DAY);
+      assert.throws(() => e.sandbox.syncReviews(), how === 'throw' ? /network down/ : how === 'badjson' ? /JSON|Unexpected/i : new RegExp('Google API answered ' + how));
+      assert.strictEqual(e.sheets['Google Reviews'].rows.length, 0);
+      assert(!e.props.SUMMARY, 'summary removed');
+    });
+  }
+  await test('RULE 3 failure: a failed sync before day 25 never wipes (revoked login at day 10 -> copy kept but hidden)', () => {
+    const e = fresh(); e.sandbox.syncReviews(); failWith(e, 401);
+    e.advance(10 * DAY); assert.throws(() => e.sandbox.syncReviews(), /401/);
+    assert(e.sheets['Google Reviews'].rows.length > 1); assert.deepStrictEqual(e.get().reviews, []);
+  });
+  await test('RULE 3 failure: sync trigger stopped entirely (nobody calls syncReviews) -> the next visit to the web address wipes at 25d + 1s, not before', () => {
+    const e = fresh(); e.sandbox.syncReviews();
+    e.advance(25 * DAY); e.get(); assert(e.sheets['Google Reviews'].rows.length > 1, 'exactly 25d kept');
+    e.advance(1000); const out = e.get();
+    assert.strictEqual(e.sheets['Google Reviews'].rows.length, 0); assert.deepStrictEqual(out.reviews, []);
+    assert(!e.props.SUMMARY);
+  });
+  await test('RULE 3: after a wipe, a later successful sync restores reviews from Google (nothing stale left behind)', () => {
+    const e = fresh(); e.sandbox.syncReviews(); e.advance(30 * DAY); e.get();
+    e.sandbox.UrlFetchApp.fetch = url => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(url.includes('/reviews') ? { reviews: [R('z', 'Zed', 'FIVE', 'New one', '2027-01-10T00:00:00Z')], averageRating: 5, totalReviewCount: 1 } : { accounts: [{ name: 'accounts/1' }], locations: [{ name: 'locations/2' }] }) });
+    e.sandbox.syncReviews(); const out = e.get();
+    assert.deepStrictEqual(out.reviews.map(r => r.name), ['Zed']);
+  });
+  await test('RULE 3: a review deleted on Google disappears from the copy at the next sync (sheet is rewritten, not appended)', () => {
+    const e = env(api([R('a', 'A', 'FIVE', 'One', '2026-12-01T00:00:00Z'), R('b', 'B', 'FIVE', 'Two', '2026-12-02T00:00:00Z')])); e.sandbox.syncReviews();
+    e.sandbox.UrlFetchApp.fetch = url => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(url.includes('/reviews') ? { reviews: [R('b', 'B', 'FIVE', 'Two', '2026-12-02T00:00:00Z')], averageRating: 5, totalReviewCount: 1 } : { accounts: [{ name: 'accounts/1' }], locations: [{ name: 'locations/2' }] }) });
+    e.sandbox.syncReviews(); assert.deepStrictEqual(e.get().reviews.map(r => r.text), ['Two']);
+    assert.strictEqual(e.sheets['Google Reviews'].rows.filter(r => r[3] === 'One').length, 0);
   });
   await test('empty profile returns ok with no reviews (site keeps its fallback)', () => {
     const e = env(api([]));
@@ -166,6 +259,54 @@ const R = (id, name, star, comment, t) => ({ reviewId: id, reviewer: { displayNa
     assert(await page.locator('#ptv-reviews .rv-note a[href^="https://maps.app.goo.gl"]').isVisible());
     assert(/Reviews from Google/.test(await page.textContent('#ptv-reviews .rv-note')));
     const box = await page.locator('#ptv-reviews .rv-more').boundingBox(); assert(box.height >= 44);
+    await ctx.close();
+  });
+  await test('RULE 2 browser: the 7-day "stale" answer from the feed brings the original review card + Google link back and shows no stars, rating or count', async () => {
+    const { page, ctx } = await show({ ok: true, stale: true, updated: '2026-12-01T00:00:00.000Z', average: null, total: null, reviews: [] });
+    assert.strictEqual(await page.locator('#ptv-reviews .rv-card').count(), 0);
+    assert.strictEqual(await page.locator('#ptv-reviews .rv-summary').count(), 0);
+    assert.strictEqual(await page.locator('#ptv-reviews .rv-fallback').isVisible(), true);
+    assert(/travellers have written about Patnitop Travels Hub on Google/.test(await page.locator('#ptv-reviews .rv-fallback').innerText()));
+    assert(await page.locator('#ptv-reviews .rv-fallback a[href="https://maps.app.goo.gl/1qgTd54KX2YBqnc27"]').isVisible());
+    assert.deepStrictEqual(page.errors, []); await ctx.close();
+  });
+  await test('RULE 2 browser: if fresh reviews arrive but a stale answer follows on the next page load, the page shows the link card again (nothing remembered in the browser)', async () => {
+    const a = await show(feed); assert.strictEqual(await a.page.locator('#ptv-reviews .rv-card').count(), 2); await a.ctx.close();
+    const b = await show({ ok: true, stale: true, reviews: [] }); assert.strictEqual(await b.page.locator('#ptv-reviews .rv-card').count(), 0); assert.strictEqual(await b.page.locator('#ptv-reviews .rv-fallback').isVisible(), true);
+    assert.strictEqual(await b.page.evaluate(() => { let s = ''; try { for (const st of [localStorage, sessionStorage]) for (let i = 0; i < st.length; i++) s += st.key(i) + '=' + st.getItem(st.key(i)) + ';'; } catch (e) {} return /Asha|Ravi|Great trip|review/i.test(s); }), false, 'no review copy kept in browser storage'); await b.ctx.close();
+  });
+  await test('RULE 4 boundary: 280 characters has NO Read more; 281 characters has it', async () => {
+    const mk = n => Object.assign({}, feed, { reviews: [{ name: 'B', stars: 5, text: 'x'.repeat(n), date: '2026-12-01' }] });
+    const p280 = await show(mk(280)); assert.strictEqual(await p280.page.locator('#ptv-reviews .rv-more').count(), 0); assert.strictEqual(await p280.page.locator('#ptv-reviews .rv-clamp').count(), 0); await p280.ctx.close();
+    const p281 = await show(mk(281)); assert.strictEqual(await p281.page.locator('#ptv-reviews .rv-more').count(), 1); await p281.ctx.close();
+  });
+  await test('RULE 4: Read more / Show less only change the display - text, name, date, stars and reply are identical after every click (3 toggles)', async () => {
+    const txt = 'First line.\n\n  Spaces  kept.  ' + 'Very long original sentence. '.repeat(30) + '\u{1F697} END';
+    const reply = 'Reply line 1\n\nReply line 2 ' + 'thanks '.repeat(60);
+    const { page, ctx } = await show({ ok: true, average: 4, total: 1, reviews: [{ name: '  Spaced Name ', stars: 4, text: txt, date: '2026-11-05', reply }] });
+    const snap = () => page.evaluate(() => { const c = document.querySelector('#ptv-reviews .rv-card'); return { text: c.querySelector('.rv-text').textContent, name: c.querySelector('.rv-name').textContent, date: c.querySelector('.rv-date').textContent, stars: c.querySelector('.rv-stars').getAttribute('aria-label'), reply: c.querySelector('.rv-reply p').textContent }; });
+    const before = await snap(); assert.strictEqual(before.text, txt); assert.strictEqual(before.name, '  Spaced Name '); assert.strictEqual(before.reply, reply); assert.strictEqual(before.date, '5 November 2026'); assert.strictEqual(before.stars, '4 out of 5 stars');
+    const btn = page.locator('#ptv-reviews .rv-more');
+    const states = [];
+    for (let i = 0; i < 3; i++) {
+      await btn.click(); states.push([await btn.textContent(), await btn.getAttribute('aria-expanded'), await page.locator('#ptv-reviews .rv-clamp').count()]);
+      assert.deepStrictEqual(await snap(), before, 'unchanged after click ' + (2 * i + 1));
+      await btn.click(); states.push([await btn.textContent(), await btn.getAttribute('aria-expanded'), await page.locator('#ptv-reviews .rv-clamp').count()]);
+      assert.deepStrictEqual(await snap(), before, 'unchanged after click ' + (2 * i + 2));
+    }
+    assert.deepStrictEqual(states[0], ['Show less', 'true', 0]); assert.deepStrictEqual(states[1], ['Read more', 'false', 1]); assert.deepStrictEqual(states[4], ['Show less', 'true', 0]);
+    assert.strictEqual(await page.locator('#ptv-reviews .rv-reply .rv-more').count(), 0, 'owner reply is never clamped or given a button');
+    assert.deepStrictEqual(page.errors, []); await ctx.close();
+  });
+  await test('RULE 4: each long review has its own button; opening one leaves the others closed; keyboard (Enter and Space) works; the collapsed text is visually shortened but fully present', async () => {
+    const mk = c => ({ name: 'N' + c, stars: 5, text: (c + ' long words ').repeat(60), date: '2026-12-0' + (c === 'a' ? 1 : 2) });
+    const { page, ctx } = await show({ ok: true, average: 5, total: 2, reviews: [mk('a'), mk('b')] });
+    const btns = page.locator('#ptv-reviews .rv-more'); assert.strictEqual(await btns.count(), 2);
+    const full = await page.locator('#ptv-reviews .rv-text').nth(0).evaluate(e => e.scrollHeight), shown = await page.locator('#ptv-reviews .rv-text').nth(0).evaluate(e => e.clientHeight);
+    assert(full > shown, 'collapsed view is shorter than the full text, but the text is all in the page');
+    await btns.nth(0).focus(); await page.keyboard.press('Enter');
+    assert.strictEqual(await btns.nth(0).getAttribute('aria-expanded'), 'true'); assert.strictEqual(await btns.nth(1).getAttribute('aria-expanded'), 'false');
+    await page.keyboard.press('Space'); assert.strictEqual(await btns.nth(0).getAttribute('aria-expanded'), 'false');
     await ctx.close();
   });
   await test('browser: no horizontal scroll at 320px with long review text', async () => {
