@@ -78,7 +78,7 @@
       if (fallback) fallback.hidden = true;
       if (summary) box.insertBefore(summary, box.firstChild);
       box.insertBefore(list, fallback || null);
-      var note = el('p', 'rv-note', 'Reviews from Google, copied automatically from our Google Business Profile with the reviewer name, stars, text and date as Google provides them. ');
+      var note = el('p', 'rv-note', 'Reviews from Google, copied automatically from our Google Business Profile with the reviewer name, stars, text and date as Google provides them. Showing our latest ' + items.length + ' review' + (items.length === 1 ? '' : 's') + ' that include written text; the rating and total count above are Google\u2019s and include every review. ');
       var more2 = el('a', '', 'Read all our reviews on Google');
       more2.href = 'https://maps.app.goo.gl/1qgTd54KX2YBqnc27'; more2.target = '_blank'; more2.rel = 'noopener';
       note.appendChild(more2);

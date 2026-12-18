@@ -34,6 +34,7 @@ def _load_config():
     cfg["ga4_measurement_id"] = os.environ.get("GA4_MEASUREMENT_ID", cfg.get("ga4_measurement_id", "")).strip()
     cfg["lead_endpoint"] = os.environ.get("LEAD_ENDPOINT", cfg.get("lead_endpoint", "")).strip()
     cfg["reviews_endpoint"] = os.environ.get("REVIEWS_ENDPOINT", cfg.get("reviews_endpoint", "")).strip()
+    cfg["reviews_policy_cleared"] = os.environ.get("REVIEWS_POLICY_CLEARED", str(cfg.get("reviews_policy_cleared", False))).strip().lower() in ("1", "true", "yes")
     cfg["indexable_products_page"] = bool(cfg.get("indexable_products_page", False))
     for key in ("gbp_maps_url", "gbp_review_url"):
         cfg[key] = os.environ.get(key.upper(), cfg.get(key, "")).strip()
@@ -47,6 +48,10 @@ def _load_config():
         raise SystemExit("lead_endpoint must be an https:// URL")
     if cfg["reviews_endpoint"] and not re.match(r"^https://script\.google\.com/macros/s/[A-Za-z0-9_\-]+/exec$", cfg["reviews_endpoint"]):
         raise SystemExit("reviews_endpoint must be the Apps Script web app address: https://script.google.com/macros/s/.../exec")
+    if cfg["reviews_endpoint"] and cfg["reviews_endpoint"] == cfg["lead_endpoint"]:
+        raise SystemExit("reviews_endpoint and lead_endpoint must be two different Apps Script projects: customer lead data must stay completely separate from review data")
+    if cfg["reviews_endpoint"] and not cfg["reviews_policy_cleared"]:
+        raise SystemExit("reviews_endpoint is set but reviews_policy_cleared is not true. Google's policy question about showing selected reviews on our own website is still open (docs/GOOGLE_REVIEWS_API_PLAN.md, section 5c). Do not switch real reviews on until it is answered.")
     return cfg
 
 CONFIG = _load_config()
