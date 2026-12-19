@@ -15,7 +15,7 @@ def read(n): return open(os.path.join(ROOT, n), encoding="utf-8").read()
 def strip(raw): return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw, flags=re.S))))
 
 urls = re.findall(r"<loc>([^<]+)</loc>", read("sitemap.xml"))
-if len(urls) != 36: fail(f"expected 36 sitemap URLs, found {len(urls)}")
+if len(urls) != 39: fail(f"expected 39 sitemap URLs, found {len(urls)}")
 
 def walk(o):
     if isinstance(o, dict):

@@ -404,6 +404,9 @@ def footer(book_href="contact.html#booking-form"):
           <li><a href="tempo-traveller-booking.html">Tempo Traveller Booking</a></li>
           <li><a href="urbania-booking.html">Urbania Booking</a></li>
           <li><a href="glanza-taxi-service.html">Glanza Taxi Service</a></li>
+          <li><a href="ertiga-taxi-booking.html">Ertiga Taxi Booking</a></li>
+          <li><a href="udhampur-railway-station-taxi.html">Udhampur Railway Station Taxi</a></li>
+          <li><a href="patnitop-hotel-pickup-taxi.html">Patnitop Hotel Pickup Taxi</a></li>
         </ul>
       </div>
       <div>
@@ -809,7 +812,9 @@ TAXI_SERVICES = [
     ("Tempo Traveller Booking", "Tempo Traveller for family and group trips, subject to availability.", "tempo-traveller-booking.html"),
     ("Urbania Booking", "Urbania for larger groups, subject to availability; seating confirmed when you enquire.", "urbania-booking.html"),
     ("Glanza Taxi Service", "Glanza for couples and small groups, subject to availability.", "glanza-taxi-service.html"),
-    ("Hotel Pickup &amp; Drop", "Pickup and drop from your Patnitop hotel for onward travel.", "hotel-booking.html"),
+    ("Udhampur Railway Station Taxi", "Pickup and drop at Udhampur Railway Station, with onward travel to Patnitop and Katra.", "udhampur-railway-station-taxi.html"),
+    ("Ertiga Taxi Booking", "Ertiga for families with luggage, subject to availability.", "ertiga-taxi-booking.html"),
+    ("Hotel Pickup &amp; Drop", "Pickup and drop from your Patnitop hotel for onward travel.", "patnitop-hotel-pickup-taxi.html"),
 ]
 
 def build_taxi_services():
@@ -1546,6 +1551,73 @@ EXTRA_ROUTES = [
         "Glanza Taxi Service", "Jammu, Katra, Udhampur or your hotel", "Patnitop or your destination",
         "I would like to book a Glanza taxi.",
         vehicles_html='<p>This page is about the Glanza. See our <a href="vehicles.html">vehicles page</a> for the other vehicles we arrange.</p>'),
+    _extra_route(
+        "udhampur-railway", "udhampur-railway-station-taxi.html",
+        "Udhampur Railway Station Taxi | Patnitop Travels Hub",
+        "Taxi from Udhampur Railway Station to Patnitop, Katra, Jammu or Srinagar, and station drop for your return. Call or WhatsApp 9103331334.",
+        "Udhampur Railway Station Taxi", "Udhampur Railway Station Taxi",
+        ["Arriving at Udhampur Railway Station? Patnitop Travels Hub arranges taxi pickup at the station for travellers heading to Patnitop, Katra, Jammu or onward to Srinagar, and drop at the station when you return.",
+         "Tell us your train name or number and arrival time when you call or send the enquiry, and we will plan the pickup around it.",
+         "This page covers Udhampur Railway Station. For other stations and the airport, see our <a href=\"katra-railway-station-taxi.html\">Katra Railway Station taxi</a>, <a href=\"jammu-airport-taxi.html\">Jammu Airport taxi</a> and <a href=\"airport-railway-transfer.html\">airport and railway overview</a>."],
+        ["Pickup at Udhampur Railway Station on arrival, drop at the station for departure",
+         "Onward trips to Patnitop, Katra, Jammu and Srinagar",
+         "Share your train name or number and arrival time when you book",
+         "Family and group vehicles on request, subject to availability",
+         "Rate confirmed on call or WhatsApp at 9103331334 before you book"],
+        [("Can you pick me up from Udhampur Railway Station?", "Yes. Call or WhatsApp 9103331334 with your train details and destination and we will confirm the pickup."),
+         ("Can I go from Udhampur Railway Station to Patnitop?", "Yes, Udhampur to Patnitop is a route we arrange. See our Udhampur to Patnitop taxi page for more."),
+         ("What details do you need for a railway station pickup?", "Your train name or number, arrival time, number of people, luggage and where you want to go."),
+         ("What if my train is late?", "Call 9103331334 and tell us the new arrival time so we can adjust the pickup."),
+         _booking_faq("the Udhampur Railway Station taxi")],
+        [("Udhampur to Patnitop Taxi", "udhampur-to-patnitop-taxi.html"), ("Katra Railway Station Taxi", "katra-railway-station-taxi.html"), ("Airport & Railway Transfer", "airport-railway-transfer.html"), ("Tempo Traveller Booking", "tempo-traveller-booking.html")],
+        ["Udhampur", "Patnitop", "Katra", "Jammu"],
+        "Udhampur Railway Station Taxi", "Udhampur Railway Station", "Patnitop, Katra, Jammu or your hotel",
+        "I would like a taxi from Udhampur Railway Station.", hotel=True),
+    _extra_route(
+        "ertiga", "ertiga-taxi-booking.html",
+        "Ertiga Taxi Booking for Families | Patnitop Travels Hub",
+        "Ertiga taxi booking for family trips from Jammu, Katra, Udhampur and Patnitop. Call or WhatsApp 9103331334 to enquire.",
+        "Ertiga Taxi Booking", "Ertiga Taxi Booking",
+        ["Travelling as a family with luggage? Patnitop Travels Hub can arrange an Ertiga for trips between Jammu, Katra, Udhampur and Patnitop, and onward to Srinagar, subject to availability.",
+         "An Ertiga gives a family more room than a small car. Tell us how many people are travelling and how much luggage you have, and we will confirm whether an Ertiga suits your trip or whether another vehicle would be better.",
+         "For larger groups, see our <a href=\"tempo-traveller-booking.html\">Tempo Traveller</a> and <a href=\"urbania-booking.html\">Urbania</a> pages."],
+        ["Ertiga for families and small groups with luggage",
+         "Pickup from Jammu Airport, railway stations, Udhampur or your hotel, subject to availability",
+         "Patnitop sightseeing, including Nathatop and Sanasar where eligible four-tyre vehicles are allowed, planned with you before booking",
+         "Seating and luggage space confirmed with you when you enquire",
+         "Rate confirmed on call or WhatsApp at 9103331334 before you book"],
+        [("How do I book an Ertiga?", "Call 9103331334 or send the enquiry form with your pickup point, date, destination and number of people. We confirm availability and the rate before booking."),
+         ("Is an Ertiga suitable for a family with luggage?", "It is a family vehicle with more room than a small car. Tell us your group size and bags and we will confirm the right vehicle."),
+         ("Can I book an Ertiga for Patnitop sightseeing?", "Ask us when you enquire. We confirm what can be arranged, subject to availability. See our Patnitop sightseeing taxi page."),
+         ("What details should I share for an Ertiga booking?", "Pickup point, destination, date, number of people and luggage, and whether you need one-way or round trip."),
+         _booking_faq("the Ertiga taxi")],
+        [("Vehicles", "vehicles.html"), ("Jammu to Patnitop Taxi", "jammu-to-patnitop-taxi.html"), ("Katra to Patnitop Taxi", "katra-to-patnitop-taxi.html"), ("Patnitop Sightseeing Taxi", "patnitop-sightseeing.html")],
+        ["Patnitop", "Jammu", "Katra", "Udhampur"],
+        "Ertiga Taxi Booking", "Jammu, Katra, Udhampur or your hotel", "Patnitop or your destination",
+        "I would like to book an Ertiga taxi.", sights=True,
+        vehicles_html='<p>This page is about the Ertiga. See our <a href="vehicles.html">vehicles page</a> for the other vehicles we arrange.</p>'),
+    _extra_route(
+        "patnitop-hotel-pickup", "patnitop-hotel-pickup-taxi.html",
+        "Patnitop Hotel Pickup and Drop Taxi | Patnitop Travels Hub",
+        "Taxi pickup and drop at your Patnitop hotel, from Jammu, Katra, Udhampur or the airport. Call or WhatsApp 9103331334.",
+        "Patnitop Hotel Pickup and Drop Taxi", "Patnitop Hotel Pickup Taxi",
+        ["Staying in a hotel in Patnitop? Patnitop Travels Hub arranges taxi pickup from your hotel for sightseeing or for your journey back to Jammu, Katra, Udhampur, the airport or a railway station, and drop at your hotel when you arrive.",
+         "Share your hotel name and the time you want to leave. We plan the pickup with you and confirm the vehicle and rate before you travel.",
+         "Still choosing a hotel? See our <a href=\"hotel-booking.html\">hotel booking</a> page. Patnitop Travels Hub is a travel agency: we arrange the taxi and can help with hotel enquiries, but we do not run a desk at any hotel."],
+        ["Pickup from your Patnitop hotel for sightseeing or for the journey home",
+         "Drop at your Patnitop hotel from Jammu, Katra, Udhampur, Jammu Airport or a railway station",
+         "Share your hotel name and pickup time when you book",
+         "Family and group vehicles on request, subject to availability",
+         "Rate confirmed on call or WhatsApp at 9103331334 before you book"],
+        [("Can you pick me up from my hotel in Patnitop?", "Yes. Call or WhatsApp 9103331334 with your hotel name, pickup time and destination and we will confirm the pickup."),
+         ("Can you drop me at my hotel in Patnitop from the airport or a railway station?", "Yes. Share your flight or train details and your hotel name and we will plan the drop. See also our Jammu Airport taxi and railway station taxi pages."),
+         ("Do you have an office at the hotels?", "No. We arrange the taxi by phone and WhatsApp and send a driver to your hotel at the agreed time."),
+         ("What details should I share for a hotel pickup?", "Your hotel name, pickup time, destination, number of people and luggage."),
+         _booking_faq("the hotel pickup taxi")],
+        [("Hotel Booking", "hotel-booking.html"), ("Patnitop Sightseeing Taxi", "patnitop-sightseeing.html"), ("Jammu Airport Taxi", "jammu-airport-taxi.html"), ("Katra Railway Station Taxi", "katra-railway-station-taxi.html")],
+        ["Patnitop", "Jammu", "Katra", "Udhampur"],
+        "Patnitop Hotel Pickup Taxi", "Your hotel in Patnitop", "Jammu, Katra, Udhampur, airport or railway station",
+        "I would like a taxi pickup or drop at my Patnitop hotel.", sights=True, hotel=True),
     _extra_route(
         "ramban", "ramban-taxi-service.html",
         "Ramban Taxi Service | Patnitop Travels Hub",

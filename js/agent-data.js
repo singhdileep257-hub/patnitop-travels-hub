@@ -751,6 +751,108 @@ var AGENT_DATA = {
       ]
     },
     {
+      "id": "udhampur-railway",
+      "label": "Udhampur Railway Station Taxi",
+      "path": "udhampur-railway-station-taxi.html",
+      "summary": "Arriving at Udhampur Railway Station? Patnitop Travels Hub arranges taxi pickup at the station for travellers heading to Patnitop, Katra, Jammu or onward to Srinagar, and drop at the station when you return.",
+      "defaultPickup": "Udhampur Railway Station",
+      "defaultDrop": "Patnitop, Katra, Jammu or your hotel",
+      "askSightseeing": false,
+      "askHotel": true,
+      "fourTyreOnly": false,
+      "quoteEndpoints": null,
+      "faqs": [
+        {
+          "q": "Can you pick me up from Udhampur Railway Station?",
+          "a": "Yes. Call or WhatsApp 9103331334 with your train details and destination and we will confirm the pickup."
+        },
+        {
+          "q": "Can I go from Udhampur Railway Station to Patnitop?",
+          "a": "Yes, Udhampur to Patnitop is a route we arrange. See our Udhampur to Patnitop taxi page for more."
+        },
+        {
+          "q": "What details do you need for a railway station pickup?",
+          "a": "Your train name or number, arrival time, number of people, luggage and where you want to go."
+        },
+        {
+          "q": "What if my train is late?",
+          "a": "Call 9103331334 and tell us the new arrival time so we can adjust the pickup."
+        },
+        {
+          "q": "How much does the Udhampur Railway Station taxi cost, and is it confirmed when I enquire?",
+          "a": "We do not publish fixed fares, because the rate depends on your pickup point, date, vehicle and group size. Call 9103331334 (or WhatsApp) for the current rate. The enquiry form only sends us your request: your taxi is confirmed only when we confirm the vehicle, driver and rate with you by call or WhatsApp. Trips use our vehicles and partner drivers, depending on availability."
+        }
+      ]
+    },
+    {
+      "id": "ertiga",
+      "label": "Ertiga Taxi Booking",
+      "path": "ertiga-taxi-booking.html",
+      "summary": "Travelling as a family with luggage? Patnitop Travels Hub can arrange an Ertiga for trips between Jammu, Katra, Udhampur and Patnitop, and onward to Srinagar, subject to availability.",
+      "defaultPickup": "Jammu, Katra, Udhampur or your hotel",
+      "defaultDrop": "Patnitop or your destination",
+      "askSightseeing": true,
+      "askHotel": false,
+      "fourTyreOnly": false,
+      "quoteEndpoints": null,
+      "faqs": [
+        {
+          "q": "How do I book an Ertiga?",
+          "a": "Call 9103331334 or send the enquiry form with your pickup point, date, destination and number of people. We confirm availability and the rate before booking."
+        },
+        {
+          "q": "Is an Ertiga suitable for a family with luggage?",
+          "a": "It is a family vehicle with more room than a small car. Tell us your group size and bags and we will confirm the right vehicle."
+        },
+        {
+          "q": "Can I book an Ertiga for Patnitop sightseeing?",
+          "a": "Ask us when you enquire. We confirm what can be arranged, subject to availability. See our Patnitop sightseeing taxi page."
+        },
+        {
+          "q": "What details should I share for an Ertiga booking?",
+          "a": "Pickup point, destination, date, number of people and luggage, and whether you need one-way or round trip."
+        },
+        {
+          "q": "How much does the Ertiga taxi cost, and is it confirmed when I enquire?",
+          "a": "We do not publish fixed fares, because the rate depends on your pickup point, date, vehicle and group size. Call 9103331334 (or WhatsApp) for the current rate. The enquiry form only sends us your request: your taxi is confirmed only when we confirm the vehicle, driver and rate with you by call or WhatsApp. Trips use our vehicles and partner drivers, depending on availability."
+        }
+      ]
+    },
+    {
+      "id": "patnitop-hotel-pickup",
+      "label": "Patnitop Hotel Pickup Taxi",
+      "path": "patnitop-hotel-pickup-taxi.html",
+      "summary": "Staying in a hotel in Patnitop? Patnitop Travels Hub arranges taxi pickup from your hotel for sightseeing or for your journey back to Jammu, Katra, Udhampur, the airport or a railway station, and drop at your hotel when you arrive.",
+      "defaultPickup": "Your hotel in Patnitop",
+      "defaultDrop": "Jammu, Katra, Udhampur, airport or railway station",
+      "askSightseeing": true,
+      "askHotel": true,
+      "fourTyreOnly": false,
+      "quoteEndpoints": null,
+      "faqs": [
+        {
+          "q": "Can you pick me up from my hotel in Patnitop?",
+          "a": "Yes. Call or WhatsApp 9103331334 with your hotel name, pickup time and destination and we will confirm the pickup."
+        },
+        {
+          "q": "Can you drop me at my hotel in Patnitop from the airport or a railway station?",
+          "a": "Yes. Share your flight or train details and your hotel name and we will plan the drop. See also our Jammu Airport taxi and railway station taxi pages."
+        },
+        {
+          "q": "Do you have an office at the hotels?",
+          "a": "No. We arrange the taxi by phone and WhatsApp and send a driver to your hotel at the agreed time."
+        },
+        {
+          "q": "What details should I share for a hotel pickup?",
+          "a": "Your hotel name, pickup time, destination, number of people and luggage."
+        },
+        {
+          "q": "How much does the hotel pickup taxi cost, and is it confirmed when I enquire?",
+          "a": "We do not publish fixed fares, because the rate depends on your pickup point, date, vehicle and group size. Call 9103331334 (or WhatsApp) for the current rate. The enquiry form only sends us your request: your taxi is confirmed only when we confirm the vehicle, driver and rate with you by call or WhatsApp. Trips use our vehicles and partner drivers, depending on availability."
+        }
+      ]
+    },
+    {
       "id": "ramban",
       "label": "Ramban Taxi Service",
       "path": "ramban-taxi-service.html",
@@ -923,6 +1025,14 @@ var AGENT_DATA = {
     {
       "name": "Glanza Taxi Service",
       "desc": "Glanza for couples and small groups, subject to availability."
+    },
+    {
+      "name": "Udhampur Railway Station Taxi",
+      "desc": "Pickup and drop at Udhampur Railway Station, with onward travel to Patnitop and Katra."
+    },
+    {
+      "name": "Ertiga Taxi Booking",
+      "desc": "Ertiga for families with luggage, subject to availability."
     },
     {
       "name": "Hotel Pickup & Drop",
